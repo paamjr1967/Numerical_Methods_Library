@@ -33,7 +33,7 @@ See the [user manual](docs/MANUAL.md).
 | ... remaining five, largest relative difference | below 1e-15 |
 | Routines executed by the checks, the examples and the comparison cases | 1,361 of 1,441 |
 
-Single-precision routines were compared with a reference build whose `REAL` type has 64 bits, because Python numbers have 64 bits. The 80 routines that were not executed are internal ones, for example paging of very large sparse linear programs.
+Single-precision routines were compared with a reference build whose `REAL` type has 64 bits, because Python numbers have 64 bits. The 80 routines that were not executed are internal ones, except for four readers of sparse-matrix files (DBHIN, DTIN, SBHIN and STIN).
 
 ```sh
 pip install -r requirements.txt

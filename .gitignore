@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+/catalog.json
+slatec_src.tgz
+tools/validation/fort/

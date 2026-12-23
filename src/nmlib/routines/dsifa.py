@@ -1,0 +1,130 @@
+from .daxpy import daxpy
+from .dswap import dswap
+from .idamax import idamax
+
+def dsifa(_A, _LDA, _N, _KPVT, _INFO):
+    """Factor a real symmetric matrix by elimination with symmetric pivoting."""
+    LDA = _LDA[0][_LDA[1]]
+    N = _N[0][_N[1]]
+    INFO_, oINFO = _INFO
+    AK = AKM1 = BK = BKM1 = DENOM = MULK = MULKM1 = T = ABSAKK = ALPHA = COLMAX = ROWMAX = 0.0
+    IMAX = IMAXP1 = J = JJ = JMAX = K = KM1 = KM2 = KSTEP = 0
+    SWAP = False
+    A_, oA_ = _A
+    s1A = LDA
+    oA = oA_ - s1A - 1
+    KPVT_, oKPVT_ = _KPVT
+    oKPVT = oKPVT_ - 1
+    _j = 0
+    ALPHA = 0.6403882032022076
+    INFO_[oINFO] = 0
+    K = N
+    while True:
+        _p1 = 0
+        while True:
+            if _p1 == 0:
+                if K == 0:
+                    return
+                if not K > 1:
+                    KPVT_[oKPVT+1] = 1
+                    if A_[oA+s1A+1] == 0.0:
+                        INFO_[oINFO] = 1
+                    return
+                KM1 = K - 1
+                ABSAKK = abs(A_[oA+K+K*s1A])
+                IMAX = idamax(([K - 1], 0), (A_, oA+K*s1A+1), ([1], 0))
+                COLMAX = abs(A_[oA+IMAX+K*s1A])
+                if not ABSAKK < ALPHA*COLMAX:
+                    KSTEP = 1
+                    SWAP = False
+                else:
+                    _p2 = 0
+                    while True:
+                        if _p2 == 0:
+                            ROWMAX = 0.0
+                            IMAXP1 = IMAX + 1
+                            _r3 = range(IMAXP1, K + 1)
+                            for J in _r3:
+                                ROWMAX = max(ROWMAX, abs(A_[oA+IMAX+J*s1A]))
+                            else: J = _r3.start + len(_r3)*_r3.step
+                            if IMAX != 1:
+                                JMAX = idamax(([IMAX - 1], 0), (A_, oA+IMAX*s1A+1), ([1], 0))
+                                ROWMAX = max(ROWMAX, abs(A_[oA+JMAX+IMAX*s1A]))
+                            if not abs(A_[oA+IMAX+IMAX*s1A]) < ALPHA*ROWMAX:
+                                KSTEP = 1
+                                SWAP = True
+                            else:
+                                if not ABSAKK < ALPHA*COLMAX*(COLMAX/ROWMAX):
+                                    KSTEP = 1
+                                    SWAP = False
+                                    _p2 = 80
+                                    continue
+                                KSTEP = 2
+                                SWAP = IMAX != KM1
+                            _p2 = 80
+                        if _p2 == 80:
+                            pass
+                        break
+                if max(ABSAKK, COLMAX) == 0.0:
+                    KPVT_[oKPVT+K] = K
+                    INFO_[oINFO] = K
+                else:
+                    if KSTEP != 2:
+                        if SWAP:
+                            dswap(([IMAX], 0), (A_, oA+IMAX*s1A+1), ([1], 0), (A_, oA+K*s1A+1), ([1], 0))
+                            for JJ in range(IMAX, K + 1):
+                                J = K + IMAX - JJ
+                                T = A_[oA+J+K*s1A]
+                                A_[oA+J+K*s1A] = A_[oA+IMAX+J*s1A]
+                                A_[oA+IMAX+J*s1A] = T
+                        for JJ in range(1, KM1 + 1):
+                            J = K - JJ
+                            MULK = -(A_[oA+J+K*s1A]/A_[oA+K+K*s1A])
+                            T = MULK
+                            daxpy(([J], 0), ([T], 0), (A_, oA+K*s1A+1), ([1], 0), (A_, oA+J*s1A+1), ([1], 0))
+                            A_[oA+J+K*s1A] = MULK
+                        KPVT_[oKPVT+K] = K
+                        if SWAP:
+                            KPVT_[oKPVT+K] = IMAX
+                        _p1 = 190
+                        continue
+                    if SWAP:
+                        dswap(([IMAX], 0), (A_, oA+IMAX*s1A+1), ([1], 0), (A_, oA+(K - 1)*s1A+1), ([1], 0))
+                        for JJ in range(IMAX, KM1 + 1):
+                            J = KM1 + IMAX - JJ
+                            T = A_[oA+J+(K - 1)*s1A]
+                            A_[oA+J+(K - 1)*s1A] = A_[oA+IMAX+J*s1A]
+                            A_[oA+IMAX+J*s1A] = T
+                        T = A_[oA+K+K*s1A-1]
+                        A_[oA+K+K*s1A-1] = A_[oA+IMAX+K*s1A]
+                        A_[oA+IMAX+K*s1A] = T
+                    KM2 = K - 2
+                    if KM2 != 0:
+                        AK = A_[oA+K+K*s1A]/A_[oA+K+K*s1A-1]
+                        AKM1 = A_[oA+K+(K - 1)*s1A-1]/A_[oA+K+K*s1A-1]
+                        DENOM = 1.0 - AK*AKM1
+                        for JJ in range(1, KM2 + 1):
+                            J = KM1 - JJ
+                            BK = A_[oA+J+K*s1A]/A_[oA+K+K*s1A-1]
+                            BKM1 = A_[oA+J+(K - 1)*s1A]/A_[oA+K+K*s1A-1]
+                            MULK = (AKM1*BK - BKM1)/DENOM
+                            MULKM1 = (AK*BKM1 - BK)/DENOM
+                            T = MULK
+                            daxpy(([J], 0), ([T], 0), (A_, oA+K*s1A+1), ([1], 0), (A_, oA+J*s1A+1), ([1], 0))
+                            T = MULKM1
+                            daxpy(([J], 0), ([T], 0), (A_, oA+(K - 1)*s1A+1), ([1], 0), (A_, oA+J*s1A+1), ([1], 0))
+                            A_[oA+J+K*s1A] = MULK
+                            A_[oA+J+(K - 1)*s1A] = MULKM1
+                    KPVT_[oKPVT+K] = 1 - K
+                    if SWAP:
+                        KPVT_[oKPVT+K] = -IMAX
+                    KPVT_[oKPVT+K-1] = KPVT_[oKPVT+K]
+                _p1 = 190
+            if _p1 == 190:
+                K = K - KSTEP
+                _j = 10
+                break
+            break
+        if _j:
+            _j = 0; continue
+        break

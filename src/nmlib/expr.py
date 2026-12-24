@@ -33,7 +33,7 @@ def _log(x, b=None): return FUN['ln'](x) if b is None else FUN['ln'](x)/FUN['ln'
 FUN['log'] = _log
 CON = {'pi': math.pi, 'e': math.e, 'inf': math.inf, 'euler': 0.5772156649015329}
 OKB = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.FloorDiv)
-CATALOG = None          # set by the engine: allows library functions inside expressions
+CATALOG = None; GSL = None   # set by the engine: allows library functions inside expressions
 
 class ExpressionError(ValueError): pass
 
@@ -75,6 +75,8 @@ class _Check(ast.NodeTransformer):
         args = [self.visit(a) for a in n.args]
         if k in self.arrays: return self._sub(n, k, args)            # x(1) as well as x[1]
         if k in FUN: name = 'f_' + k
+        elif GSL and n.func.id in GSL and 'nat' in GSL[n.func.id]:     # these names distinguish capitals: gsl_sf_bessel_J0, gsl_sf_bessel_j0
+            self.lib[n.func.id] = 1; name = 'lib_' + n.func.id
         elif CATALOG and k in CATALOG and CATALOG[k]['kind'] == 'F':
             self.lib[k] = 1; name = 'lib_' + k
         else: raise ExpressionError('Unknown function "%s"' % n.func.id)
@@ -168,6 +170,9 @@ def _prod(f, a, b):
 SPECIAL = {'integral': _integral, 'sum': lambda f, a, b: math.fsum(f(k) for k in range(int(a), int(b) + 1)), 'prod': _prod, 'diff': _diff, 'solve': _solve}
 
 def lib_function(name):
+    if GSL and name in GSL:
+        from . import gslrun
+        return gslrun.simple(name)
     from . import engine
     return engine.simple(name)
 

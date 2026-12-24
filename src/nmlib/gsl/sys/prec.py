@@ -1,0 +1,14 @@
+"""Translated from sys/prec.c of the GNU Scientific Library 2.9.
+Copyright (C) 1996, 1997, 1998, 1999, 2000, 2007 Gerard Jungman, Brian Gough
+Author:  G. Jungman
+GNU General Public License, version 3 or later.
+"""
+gsl_prec_eps = [2.220446049250313e-16, 1.1920928955078125e-07, 0.00048828125]
+gsl_prec_sqrt_eps = [1.4901161193847656e-08, 0.00034526698300124393, 0.02209708691207961]
+gsl_prec_root3_eps = [6.055454452393343e-06, 0.00492156660115185, 0.07874506561842959]
+gsl_prec_root4_eps = [0.0001220703125, 0.018581361171917516, 0.14865088937534013]
+gsl_prec_root5_eps = [0.000740095979741405, 0.04123462221165294, 0.217637640824031]
+gsl_prec_root6_eps = [0.002460783300575925, 0.07015387801933583, 0.28061551207734325]
+
+def GSL_MODE_PREC(mt):
+    return mt & 7

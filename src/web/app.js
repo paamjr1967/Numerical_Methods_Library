@@ -60,15 +60,15 @@ $('#calcEq').onclick = () => equation(cin.value, {}, t => { cin.value = t; cin.o
 /* ------------------------------------------------ library menu (GAMS classes) */
 const item = (id, name, purpose, tag, f) => { const b = el('button', undefined, 'rt'); b.type = 'button'; const n = el('b', name); b.append(n); if (tag) b.append(el('i', tag, 'tag')); b.append(el('span', purpose)); b.onclick = f; return b; };
 function menu() {
-  const m = $('#menu'), q = $('#search').value.trim().toLowerCase(), only = $('#onlyUser').checked; m.replaceChildren();
-  const rs = index.routines.filter(r => !only || r[4]);
+  const m = $('#menu'), q = $('#search').value.trim().toLowerCase(), only = $('#onlyUser').checked, lib = $('#whichLib').value; m.replaceChildren();
+  const rs = index.routines.filter(r => (!only || r[4]) && (!lib || r[5].startsWith(lib)));
   if (q) {
     const words = q.split(/\s+/), hit = rs.filter(r => words.every(w => (r[0] + ' ' + r[2] + ' ' + r[3].join(' ')).toLowerCase().includes(w))).sort((a, b) => (b[0] === q) - (a[0] === q) || b[0].startsWith(q) - a[0].startsWith(q) || a[0].localeCompare(b[0]));
-    const gs = index.guided.filter(g => !g[4] && words.every(w => (g[2] + ' ' + g[3]).toLowerCase().includes(w)));
+    const gs = index.guided.filter(g => !lib && !g[4] && words.every(w => (g[2] + ' ' + g[3]).toLowerCase().includes(w)));
     for (const g of gs) m.append(item(g[0], g[2], g[3], 'quick', () => openGuided(g[0]))); for (const r of hit.slice(0, 150)) m.append(item(r[0], r[1], r[2], r[4] ? '' : 'auxiliary', () => openRoutine(r[0])));
     if (!hit.length && !gs.length) m.append(el('p', 'Nothing found. Try another word, or show the auxiliary routines.', 'hint')); else if (hit.length > 150) m.append(el('p', `Showing 150 of ${hit.length}. Refine the search.`, 'hint')); return;
   }
-  const d0 = el('details'), s0 = el('summary', 'Quick solvers '); s0.append(el('small', 'short forms for everyday problems')); d0.append(s0); for (const g of index.guided.filter(g => !g[4])) d0.append(item(g[0], g[2], g[3], '', () => openGuided(g[0]))); m.append(d0);
+  if (!lib) { const d0 = el('details'), s0 = el('summary', 'Quick solvers '); s0.append(el('small', 'short forms for everyday problems')); d0.append(s0); for (const g of index.guided.filter(g => !g[4])) d0.append(item(g[0], g[2], g[3], '', () => openGuided(g[0]))); m.append(d0); }
   const top = new Map(); for (const r of rs) { const cs = r[3].length ? r[3] : ['~']; for (const c of cs) { const t = c[0]; if (!top.has(t)) top.set(t, new Map()); const g = top.get(t); if (!g.has(c)) g.set(c, []); g.get(c).push(r); } }
   for (const t of [...top.keys()].sort()) {
     const g = top.get(t), d = el('details'), s = el('summary', t === '~' ? 'Auxiliary routines ' : `${t}. ${index.classes[t] || 'Other'} `); s.append(el('small', '(' + new Set([...g.values()].flat().map(r => r[0])).size + ')')); d.append(s); m.append(d);
@@ -79,7 +79,7 @@ function menu() {
   }
 }
 function pathName(c) { const p = []; for (let i = 2; i <= c.length; i++) { const k = c.slice(0, i); if (index.classes[k] && !/\d$/.test(c.slice(0, i) + '') | 1 && index.classes[k]) p.push(index.classes[k]); } return p.slice(-2).join(' › ') || index.classes[c[0]] || ''; }
-$('#search').oninput = () => { clearTimeout(menu.t); menu.t = setTimeout(menu, 130); }; $('#onlyUser').onchange = menu;
+$('#search').oninput = () => { clearTimeout(menu.t); menu.t = setTimeout(menu, 130); }; $('#onlyUser').onchange = $('#whichLib').onchange = menu;
 /* ------------------------------------------------ routine page */
 async function openRoutine(id, values) {
   routine = await api('routine', { id }); guided = null; pageHead(routine.purpose, routine.cat.map(c => c.join(' ')).join(' · ') || 'Auxiliary routine'); $('#bExample').hidden = !routine.example; $('#bDocs').hidden = false; $('#bForm').hidden = !routine.guided; $('#bForm').textContent = 'Guided form';
@@ -97,17 +97,17 @@ function build(v, empty) {
   if (guided) { for (const f of guided.fields) { if (f.kind === 'number') small(numField(f.key, f.label, '', empty ? '' : String(f.default), 'D')); else { row = null; if (f.kind === 'table') F.append(tableField(f.key, f.label, '', empty ? '' : f.default.map(r => r.join('\t')).join('\n'), { heads: f.columns })); else F.append(codeField(f.key, f.label, '', empty ? '' : f.default, {})); } } return; }
   for (const a of routine.args) {
     const val = v[a.n];
-    if (a.k === 's') { if (a.i === 'o') continue; const dim = TYPES[a.t]; if (a.i === 'io' && val === undefined && a.t !== 'I' && Object.keys(v).length) { extra.push(numField(a.n, a.n, dim, '', a.t)); continue; } small(numField(a.n, a.n, dim, val ?? (empty ? '' : a.default), a.t)); }
+    if (a.k === 's') { if (a.i === 'o') continue; const dim = TYPES[a.t]; if (a.i === 'io' && val === undefined && a.t !== 'I' && Object.keys(v).length) { extra.push(numField(a.n, a.n, dim, '', a.t)); continue; } small(numField(a.n, a.n, a.choices ? '' : dim, val ?? (empty && !a.choices ? '' : a.default), a.t, a.choices)); }
     else if (a.k === 'f') { row = null; F.append(codeField(a.n, a.call || a.n, a.sig ? '' : ' not used by this call', val ?? '', a)); }
-    else { if (a.i === 'o') continue; const dims = a.d.map(d => (d[0] === '1' ? '' : d[0] + ':') + d[1]).join(' × '), t = tableField(a.n, a.n, `${TYPES[a.t]} · ${a.d.length > 1 ? 'matrix' : 'vector'} (${dims})`, val ?? '', { matrix: a.d.length > 1, cplx: a.t === 'C' || a.cx }); if (a.i === 'io' && val === undefined) extra.push(t); else { row = null; F.append(t); } }
+    else { if (a.i === 'o') continue; const gsl = routine.lib.startsWith('GSL'), dims = a.d.map(d => (d[0] === '1' ? '' : d[0] + ':') + d[1]).join(' × '), t = tableField(a.n, a.n, `${TYPES[a.t]} · ${a.d.length > 1 ? 'matrix' : 'vector'}${gsl ? (a.opt ? ' · optional' : '') : ` (${dims})`}`, val ?? '', { matrix: a.d.length > 1, cplx: a.t === 'C' || a.cx }); if (a.i === 'io' && val === undefined) extra.push(t); else { row = null; F.append(t); } }
   }
   if (!routine.args.some(a => a.i !== 'o')) F.append(el('p', 'This routine has no input.', 'hint'));
   if (extra.length) { const d = el('details'), s = el('summary', 'Values that the routine fills or changes '); s.append(el('small', 'optional, zeros when empty')); d.append(s); const w = el('div'); w.style.padding = '0 8px'; w.append(...extra); d.append(w); F.append(d); }
 }
 function box(name, label, info) { const b = el('div', undefined, 'field'); b.dataset.n = name; const l = el('label', label + ' '); if (info) l.append(el('small', info)); b.append(l); return b; }
-function numField(n, label, info, val, t) {
-  const b = box(n, label, info), i = t === 'L' ? el('select') : el('input'); i.id = 'f-' + n; b.firstChild.htmlFor = i.id;
-  if (t === 'L') for (const o of ['true', 'false']) i.append(new Option(o)); else { i.autocomplete = 'off'; i.autocapitalize = 'off'; if (t !== 'S') { i.inputMode = t === 'I' ? 'numeric' : 'decimal'; i.dataset.num = t; } }
+function numField(n, label, info, val, t, choices) {
+  const b = box(n, label, info), i = t === 'L' || choices ? el('select') : el('input'); i.id = 'f-' + n; b.firstChild.htmlFor = i.id;
+  if (t === 'L' || choices) for (const o of choices || ['true', 'false']) i.append(new Option(o)); else { i.autocomplete = 'off'; i.autocapitalize = 'off'; if (t !== 'S') { i.inputMode = t === 'I' ? 'numeric' : 'decimal'; i.dataset.num = t; } }
   i.value = String(val); b.append(i); b.read = () => i.value; return b;
 }
 function codeField(n, label, info, val, a) {
@@ -155,7 +155,7 @@ function results(r) {
     const b = el('div', undefined, 'field'), l = el('div', o.n + ' ', 'lab'); l.append(el('small', `${o.v.length} × ${o.v[0]?.length ?? 0}`)); b.append(l); const w = el('div', undefined, 'scroll'), t = el('table', undefined, 'tb out'); if (o.k === 'm') { const h = el('tr'); h.append(el('th', '')); (o.columns || o.v[0].map((_, j) => j + 1)).forEach(x => h.append(el('th', String(x)))); t.append(h); }
     o.d.slice(0, 400).forEach((q, i) => { const tr = el('tr'); tr.append(el('td', String(i + 1), 'h')); q.forEach(x => tr.append(el('td', x))); t.append(tr); }); w.append(t); b.append(w); const m = el('div', undefined, 'mini'), act = (t, f) => { const x = el('button', t); x.type = 'button'; x.onclick = f; m.append(x); }; const raw = s => o.v.map(q => q.map(x => Array.isArray(x) ? `${x[0]}${x[1] < 0 || Object.is(x[1], -0) ? '-' : '+'}${Math.abs(x[1])}i` : x).join(s)).join('\n');
     act('Copy', () => copy(raw('\t'))); act('CSV', () => save(raw(','), o.n + '.csv')); const g = el('div');
-    if (o.t !== 'C' && o.t !== 'S' && o.v.length > 1) act('Plot', () => { const cs = o.k === 'a' ? [{ label: o.n, x: o.v.map((_, i) => i + 1), y: o.v.map(q => q[0]) }] : null; if (cs) plot(g, { type: '2d', curves: cs }); else if (o.v[0].length === 2 && o.columns) plot(g, { type: '2d', curves: [{ label: o.columns[1], x: o.v.map(q => q[0]), y: o.v.map(q => q[1]) }] }); else if (o.v[0].length > 1) plot(g, { type: '3d', x: o.v[0].map((_, j) => j + 1), y: o.v.map((_, i) => i + 1), z: o.v, label: o.n }); });
+    if (o.t !== 'C' && o.t !== 'S' && o.v.length > 1) act('Plot', () => { const cs = o.k === 'a' ? [{ label: o.n, x: o.v.map((_, i) => i + 1), y: o.v.map(q => q[0]) }] : null; if (cs) plot(g, { type: '2d', curves: cs }); else if (o.columns && o.v[0].length > 1) plot(g, { type: '2d', curves: o.columns.slice(1, 7).map((c, j) => ({ label: c, x: o.v.map(q => q[0]), y: o.v.map(q => q[j + 1]) })) }); else if (o.v[0].length > 1) plot(g, { type: '3d', x: o.v[0].map((_, j) => j + 1), y: o.v.map((_, i) => i + 1), z: o.v, label: o.n }); });
     b.append(m, g); R.append(b);
   }
   if (r.messages.length) R.append(el('h2', 'Messages from the routine'), el('div', r.messages.join('\n'), 'msg')); if (r.outputs.length === 0 && !r.messages.length) R.append(el('p', 'The routine finished. It returns no values.', 'hint'));
@@ -164,7 +164,7 @@ function save(t, n) { const a = el('a'); a.href = URL.createObjectURL(new Blob([
 /* ------------------------------------------------ documentation */
 $('#bDocs').onclick = () => docs(routine.id); $('#docX').onclick = () => $('#doc').close();
 async function docs(id) {
-  const d = await api('docs', { id }), B = $('#docB'); $('#docT').textContent = id.toUpperCase(); B.replaceChildren(el('p', d.signature)); const t = el('table'), h = el('tr'); ['Argument', 'Role', 'Type', 'Size'].forEach(x => h.append(el('th', x))); t.append(h); d.table.forEach(r => { const tr = el('tr'); r.forEach(x => tr.append(el('td', x))); t.append(tr); }); if (d.table.length) B.append(t);
+  const d = await api('docs', { id }), B = $('#docB'); $('#docT').textContent = d.title || id.toUpperCase(); B.replaceChildren(el('p', d.signature)); const t = el('table'), h = el('tr'); ['Argument', 'Role', 'Type', 'Size'].forEach(x => h.append(el('th', x))); t.append(h); d.table.forEach(r => { const tr = el('tr'); r.forEach(x => tr.append(el('td', x))); t.append(tr); }); if (d.table.length) B.append(t);
   if (d.doc) B.append(el('h2', 'Description'), el('pre', d.doc)); for (const [k, l] of [['type', 'Precision variants'], ['keywords', 'Keywords'], ['author', 'Authors'], ['refs', 'References']]) if (d[k]) B.append(el('h2', l), el('p', d[k]));
   if (d.calls?.length) { B.append(el('h2', 'Routines called')); for (const c of d.calls) { const a = el('a', c.toUpperCase(), 'lk'); a.tabIndex = 0; a.onclick = () => docs(c); B.append(a); } } if (!$('#doc').open) $('#doc').showModal(); $('#doc').scrollTop = 0;
 }
@@ -232,5 +232,5 @@ for (const [t, x] of HELP) { const d = el('details'), p = el('p', x); p.style.pa
   try { const r = await fetch('api/ping'); server = r.ok && (await r.text()) === 'nml'; } catch { }
   if (!server) startWorker(); plotForm(); $('#sub').textContent = 'Starting Python…';
   if (!server && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-  index = await api('index'); $('#about').textContent = `Version ${index.version}. ${index.routines.length} routines converted from the public-domain SLATEC library. Python runs ${server ? 'on the local server' : 'inside this browser'}.`; heading(); menu(); demo(); draw(); window.nmlReady = true;
+  index = await api('index'); $('#about').textContent = `Version ${index.version}. ${index.routines.filter(r => r[5].startsWith('SLATEC')).length} routines converted from the SLATEC library and ${index.routines.filter(r => r[5].startsWith('GSL')).length} forms for the converted GNU Scientific Library 2.9. Licence: MIT for the program and the SLATEC part; GNU General Public License, version 3 or later, for the part converted from the GNU Scientific Library. No warranty. Source: github.com/paamjr1967/Numerical_Methods_Library. Python runs ${server ? 'on the local server' : 'inside this browser'}.`; heading(); menu(); demo(); draw(); window.nmlReady = true;
 })();

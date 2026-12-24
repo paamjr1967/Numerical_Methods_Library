@@ -68,7 +68,7 @@ class Interface(unittest.TestCase):
     def ask(self, route, **p):
         r = json.loads(api.handle(route, p)); self.assertIn('ok', r, r); return r['ok']
     def test_requests(self):
-        self.assertEqual(len(self.ask('index')['routines']), 1441); self.assertTrue(self.ask('docs', id='dgefa')['doc'])
+        self.assertEqual(len([r for r in self.ask('index')['routines'] if r[5].startswith('SLATEC')]), 1441); self.assertTrue(self.ask('docs', id='dgefa')['doc'])
         self.assertEqual(self.ask('calc', expression='a = 3^2')['value'], 9); self.assertEqual(len(self.ask('plot2', expression='x\nx^2', a=0, b=1, n=10)['curves']), 2)
         self.assertEqual(self.ask('plot3', expression='x*y', a=0, b=1, c=0, d=1, n=5)['z'][5][5], 1)
         for n in engine.CATALOG: self.ask('routine', id=n)

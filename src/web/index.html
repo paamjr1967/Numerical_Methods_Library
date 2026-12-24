@@ -8,11 +8,11 @@
 <header><button id="back" class="icon" hidden aria-label="Back">‹</button><span class="logo" aria-hidden="true">∑</span><div class="ttl"><strong id="head">Numerical Methods Library</strong><small id="sub">Starting Python…</small></div><button id="stop" class="icon" hidden>Stop</button></header>
 <main>
 <section id="tab-calc" class="tab">
- <div id="tape" aria-live="polite"><p class="hint" id="tapeHint">Type an expression, for example <button class="ex">sqrt(2)*sin(pi/3)</button> <button class="ex">integral(exp(-x^2), x, 0, inf)</button> <button class="ex">solve(cos(x)-x, x, 0, 1)</button> <button class="ex">dbesj0(2.5)</button> <button class="ex">a = 6.02e23</button></p></div>
+ <div id="tape" aria-live="polite"><p class="hint" id="tapeHint">Type an expression, for example <button class="ex">sqrt(2)*sin(pi/3)</button> <button class="ex">integral(exp(-x^2), x, 0, inf)</button> <button class="ex">solve(cos(x)-x, x, 0, 1)</button> <button class="ex">dbesj0(2.5)</button> <button class="ex">gsl_sf_zeta(3)</button> <button class="ex">a = 6.02e23</button></p></div>
  <div class="entry"><div id="calcPreview" class="preview"></div><div class="line"><input id="calcIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Expression"><button id="calcEq" class="soft" title="Equation editor">√x</button><button id="calcGo" class="go">=</button></div><div id="keys"></div></div>
 </section>
 <section id="tab-lib" class="tab" hidden>
- <div id="browse"><input id="search" type="search" placeholder="Search name or purpose, e.g. DGESL or spline" aria-label="Search routines"><label class="check"><input type="checkbox" id="onlyUser" checked> Hide auxiliary routines</label><div id="menu"></div></div>
+ <div id="browse"><input id="search" type="search" placeholder="Search name or purpose, e.g. DGESL or spline" aria-label="Search routines"><div class="pair"><label class="check"><input type="checkbox" id="onlyUser" checked> Hide auxiliary routines</label><select id="whichLib" aria-label="Library"><option value="">All libraries</option><option value="SLATEC">SLATEC</option><option value="GSL">GSL</option></select></div><div id="menu"></div></div>
  <div id="page" hidden><p id="rPurpose"></p><p id="rCat" class="hint"></p><div class="bar"><button id="bExample" class="soft">Load example</button><button id="bDocs" class="soft">Documentation</button><button id="bForm" class="soft" hidden></button><button id="bClear" class="soft">Clear</button></div>
  <form id="form" novalidate><div id="fields"></div><button class="go wide" id="bRun" type="submit">Calculate</button></form><div id="results"></div></div>
 </section>

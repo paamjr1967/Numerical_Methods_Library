@@ -2,6 +2,7 @@
 import json, math, re, sys, os
 from pathlib import Path
 from nmlib import engine, expr, latex
+gslrun = engine.gslrun
 
 VERSION = '1.0.0'
 HERE = Path(__file__).resolve().parent
@@ -24,6 +25,7 @@ def _back(v, t):
 def index(p):
     g = guided_index()
     r = [[k, c['name'], c['purpose'], c['cat'], int(c['user']), c['lib'], int(k in engine.EXAMPLES), int(k in g)] for k, c in engine.CATALOG.items()]
+    r += [[k, k, c['purpose'], c['cat'], 1, c['lib'], 1, 0] for k, c in engine.GSL.items()]
     return {'version': VERSION, 'routines': r, 'classes': engine.CLASSES, 'guided': [[k, v['category'], v['title'], v['description'], int(k in engine.CATALOG)] for k, v in g.items()],
             'functions': sorted(expr.FUN) + sorted(expr.SPECIAL)}
 
@@ -35,6 +37,7 @@ def _default(c, a):
     if a['t'] == 'I': return '1' if n.startswith('inc') else '3' if n in ('n', 'm', 'lda', 'nm') else '0'
     return ''
 def routine(p):
+    if p['id'] in engine.GSL: return _gsl(p['id'])
     k = p['id'].lower(); c = engine.CATALOG[k]; ex = engine.EXAMPLES.get(k, {}); f = []
     for a in c['args']:
         g = dict(a); g['example'] = ex.get(a['n']); g['default'] = _default(c, a) if a['k'] == 's' else ''
@@ -46,7 +49,25 @@ def routine(p):
         f.append(g)
     return {'id': k, 'name': c['name'], 'purpose': c['purpose'], 'cat': [[x, engine.CLASSES.get(x, '')] for x in c['cat']], 'lib': c['lib'], 'kind': c['kind'], 'ret': c['ret'],
             'user': c['user'], 'args': f, 'guided': k in guided_index(), 'example': k in engine.EXAMPLES}
+def _gsl(k):
+    c = engine.GSL[k]; f = []
+    for a in c['args']:
+        q = dict(a); q['example'] = q.pop('ex'); q['default'] = q['example'] if 'choices' in a or a['k'] == 's' and a['t'] == 'I' else ''
+        if a['k'] == 'f':
+            s = a['sig']; arr = [x['n'].lower() for x in s['args'] if x['k'] == 'a']; q['call'] = '%s(%s)' % (a['n'], ', '.join(x['n'] for x in s['args'])); q['names'] = [x['n'].lower() for x in s['args']]; q['arrays'] = arr
+            q['help'] = ('Type the value of %s. ' % q['call'] if s['kind'] == 'F' else 'Type one assignment per line for %s. ' % q['call']) + ('Subscripts start at 1, for example %s[1]. ' % arr[0] if arr else '')
+        f.append(q)
+    return {'id': k, 'name': k, 'purpose': c['purpose'], 'cat': [[x, engine.CLASSES.get(x, '')] for x in c['cat']], 'lib': c['lib'], 'kind': c['kind'], 'ret': c['ret'], 'user': True, 'args': f, 'guided': False, 'example': True}
+def _gsl_docs(k):
+    c = engine.GSL[k]; d = gslrun.documentation(); L = [c['purpose']]
+    if 'nat' in c: L.append('In the calculator and inside other expressions: %s(%s)' % (k, ', '.join(a['n'] for a in c['args'])))
+    fs = list(dict.fromkeys([c['fn']] if 'fn' in c else [k] + c['uses'])); fs = [f for f in fs if f in d['call']]
+    if fs: L.append('FUNCTIONS OF THE LIBRARY THAT ARE USED')
+    for f in fs: L.append(d['call'][f] + '\nsource: ' + d['file'][f] + ('\n\n' + d['text'][f] if f in d['text'] else ''))
+    t = [[a['n'], 'function' if a['k'] == 'f' else 'optional input' if a.get('opt') else 'input', 'user function' if a['k'] == 'f' else 'one of: ' + ', '.join(a['choices']) if 'choices' in a else {'I': 'integer', 'D': 'real', 'C': 'complex', 'S': 'text'}[a['t']], '' if a['k'] != 'a' else 'table' if len(a['d']) == 2 else 'list'] for a in c['args']]
+    return {'title': k, 'signature': 'GNU Scientific Library 2.9, translated to Python', 'table': t, 'doc': '\n\n'.join(L), 'refs': 'Galassi, M. et al., GNU Scientific Library Reference Manual, https://www.gnu.org/software/gsl/'}
 def docs(p):
+    if p['id'] in engine.GSL: return _gsl_docs(p['id'])
     k = p['id'].lower(); d = dict(engine.docs(k)); d['signature'] = '%s(%s)' % (engine.CATALOG[k]['name'], ', '.join(a['n'] for a in engine.CATALOG[k]['args']))
     d['table'] = [[a['n'], {'i': 'input', 'o': 'output', 'io': 'input / output'}[a['i']] if a['k'] != 'f' else 'function', {'I': 'integer', 'R': 'real', 'D': 'real', 'C': 'complex', 'L': 'logical', 'S': 'text'}[a['t']] if a['k'] != 'f' else 'user function',
                    '×'.join(('' if x[0] == '1' else x[0] + ':') + x[1] for x in a['d']) if a['k'] == 'a' else ''] for a in engine.CATALOG[k]['args']]
@@ -60,7 +81,15 @@ def run(p):
     r = engine.call(p['id'], p['values']); out = []
     for o in r['outputs']:
         o['v'] = _plain(o['v']) if o['k'] == 's' else [[_plain(x) for x in q] for q in o['v']]; out.append(o)
-    return {'outputs': _display(out, p), 'messages': r['messages']}
+    res = {'outputs': _display(out, p), 'messages': r['messages']}
+    if p['id'] in engine.GSL:
+        t = next((o for o in out if o.get('columns') and o['n'] in ('solution', 'interpolation', 'fit', 'histogram', 'transform', 'result', 'L-curve', 'spectrum')), None)
+        if t and len(t['v']) > 1: res['plot'] = {'type': '2d', 'curves': _curves(t)}
+    return res
+def _curves(t):
+    c = t['columns']; x = next(i for i, n in enumerate(c) if n != 'position'); keep = [i for i in range(len(c)) if i > x and c[i] not in ('residual', 'from', 'to', 'phase', 'scale', 'outlier', 'cumulative')][:6]
+    if t['n'] == 'result': keep = [i for i in range(1, len(c)) if c[i] in ('x', 'result')]; x = 0
+    return [{'label': c[i], 'x': [q[x] for q in t['v']], 'y': [q[i] if not isinstance(q[i], str) else None for q in t['v']]} for i in keep]
 def reformat(p): return {'outputs': _display(p['outputs'], p)}
 
 def calc(p):

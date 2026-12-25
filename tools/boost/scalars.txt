@@ -1,0 +1,184 @@
+# name | arguments | C++ expression | purpose | GAMS | example
+tgamma | z | tgamma(z) | Gamma function | C7A | 4.5
+tgamma1pm1 | z | tgamma1pm1(z) | Gamma(1 + z) - 1, accurate near z = 0 | C7A | 1e-5
+lgamma | z | lgamma(z) | Logarithm of the absolute value of the gamma function | C7A | 12.5
+lgamma_sign | z | drv::lsign(z) | Sign of the gamma function | C7A | -2.5
+digamma | x | digamma(x) | Digamma (psi) function | C7C | 2.5
+trigamma | x | trigamma(x) | Trigamma function | C7D | 2.5
+polygamma | n:i, x | polygamma(n, x) | Polygamma function: derivative of order n of the digamma function | C7D | 3, 2.5
+tgamma_ratio | a, b | tgamma_ratio(a, b) | Ratio of gamma functions, Gamma(a)/Gamma(b) | C7A | 150.5, 149
+tgamma_delta_ratio | a, delta | tgamma_delta_ratio(a, delta) | Ratio of gamma functions, Gamma(a)/Gamma(a + delta) | C7A | 200, 0.25
+gamma_p | a, x | gamma_p(a, x) | Regularized lower incomplete gamma function P(a, x) | C7E | 2.5, 3
+gamma_q | a, x | gamma_q(a, x) | Regularized upper incomplete gamma function Q(a, x) | C7E | 2.5, 3
+tgamma_lower | a, x | tgamma_lower(a, x) | Lower incomplete gamma function | C7E | 2.5, 3
+tgamma_upper | a, x | tgamma(a, x) | Upper incomplete gamma function | C7E | 2.5, 3
+lgamma_p | a, x | lgamma_p(a, x) | Logarithm of the regularized lower incomplete gamma function P(a, x) | C7E | 2.5, 0.01
+lgamma_q | a, x | lgamma_q(a, x) | Logarithm of the regularized upper incomplete gamma function Q(a, x) | C7E | 2.5, 900
+gamma_p_inv | a, p | gamma_p_inv(a, p) | Inverse of P(a, x) with respect to x | C7E | 2.5, 0.4
+gamma_q_inv | a, q | gamma_q_inv(a, q) | Inverse of Q(a, x) with respect to x | C7E | 2.5, 0.4
+gamma_p_inva | x, p | gamma_p_inva(x, p) | Inverse of P(a, x) with respect to a | C7E | 3, 0.4
+gamma_q_inva | x, q | gamma_q_inva(x, q) | Inverse of Q(a, x) with respect to a | C7E | 3, 0.4
+gamma_p_derivative | a, x | gamma_p_derivative(a, x) | Derivative of P(a, x) with respect to x | C7E | 2.5, 3
+factorial | n:u | factorial<double>(n) | Factorial n! | C1 | 20
+double_factorial | n:u | double_factorial<double>(n) | Double factorial n!! | C1 | 15
+rising_factorial | x, n:i | rising_factorial(x, n) | Rising factorial x (x + 1) ... (x + n - 1) | C1 | 2.5, 4
+falling_factorial | x, n:u | falling_factorial(x, n) | Falling factorial x (x - 1) ... (x - n + 1) | C1 | 7.5, 3
+binomial_coefficient | n:u, k:u | binomial_coefficient<double>(n, k) | Binomial coefficient | C1 | 60, 30
+beta | a, b | beta(a, b) | Beta function | C7B | 2.5, 1.5
+beta_lower | a, b, x | beta(a, b, x) | Incomplete beta function, not normalized | C7F | 2.5, 1.5, 0.4
+betac | a, b, x | betac(a, b, x) | Complement of the incomplete beta function, not normalized | C7F | 2.5, 1.5, 0.4
+ibeta | a, b, x | ibeta(a, b, x) | Regularized incomplete beta function I_x(a, b) | C7F | 2.5, 1.5, 0.4
+ibetac | a, b, x | ibetac(a, b, x) | Complement of the regularized incomplete beta function | C7F | 2.5, 1.5, 0.4
+ibeta_inv | a, b, p | ibeta_inv(a, b, p) | Inverse of I_x(a, b) with respect to x | C7F | 2.5, 1.5, 0.3
+ibetac_inv | a, b, q | ibetac_inv(a, b, q) | Inverse of 1 - I_x(a, b) with respect to x | C7F | 2.5, 1.5, 0.3
+ibeta_inva | b, x, p | ibeta_inva(b, x, p) | Inverse of I_x(a, b) with respect to a | C7F | 1.5, 0.4, 0.3
+ibetac_inva | b, x, q | ibetac_inva(b, x, q) | Inverse of 1 - I_x(a, b) with respect to a | C7F | 1.5, 0.4, 0.3
+ibeta_invb | a, x, p | ibeta_invb(a, x, p) | Inverse of I_x(a, b) with respect to b | C7F | 2.5, 0.4, 0.3
+ibetac_invb | a, x, q | ibetac_invb(a, x, q) | Inverse of 1 - I_x(a, b) with respect to b | C7F | 2.5, 0.4, 0.3
+ibeta_derivative | a, b, x | ibeta_derivative(a, b, x) | Derivative of I_x(a, b) with respect to x | C7F | 2.5, 1.5, 0.4
+erf | z | erf(z) | Error function | C8A | 0.5
+erfc | z | erfc(z) | Complementary error function | C8A | 3
+erf_inv | p | erf_inv(p) | Inverse of the error function | C8A | 0.5
+erfc_inv | q | erfc_inv(q) | Inverse of the complementary error function | C8A | 1e-6
+owens_t | h, a | owens_t(h, a) | Owen's T function | C8A | 1, 0.5
+legendre_p | n:i, x | legendre_p(n, x) | Legendre polynomial P_n(x) | C9 | 5, 0.3
+legendre_p_prime | n:i, x | legendre_p_prime(n, x) | Derivative of the Legendre polynomial P_n(x) | C9 | 5, 0.3
+assoc_legendre_p | n:i, m:i, x | legendre_p(n, m, x) | Associated Legendre polynomial P_n^m(x), with the Condon-Shortley phase | C9 | 5, 2, 0.3
+legendre_q | n:u, x | legendre_q(n, x) | Legendre function of the second kind Q_n(x) | C9 | 4, 0.3
+laguerre | n:u, x | laguerre(n, x) | Laguerre polynomial | C3A3 | 5, 0.7
+assoc_laguerre | n:u, m:u, x | laguerre(n, m, x) | Associated Laguerre polynomial | C3A3 | 5, 2, 0.7
+hermite | n:u, x | hermite(n, x) | Hermite polynomial (physicists' form) | C3A4 | 6, 0.8
+chebyshev_t | n:u, x | chebyshev_t(n, x) | Chebyshev polynomial of the first kind | C3A2 | 7, 0.3
+chebyshev_u | n:u, x | chebyshev_u(n, x) | Chebyshev polynomial of the second kind | C3A2 | 7, 0.3
+chebyshev_t_prime | n:u, x | chebyshev_t_prime(n, x) | Derivative of the Chebyshev polynomial of the first kind | C3A2 | 7, 0.3
+gegenbauer | n:u, lambda, x | gegenbauer(n, lambda, x) | Gegenbauer (ultraspherical) polynomial | C3A9 | 5, 0.75, 0.3
+gegenbauer_derivative | n:u, lambda, x, k:u | gegenbauer_derivative(n, lambda, x, k) | Derivative of order k of the Gegenbauer polynomial | C3A9 | 5, 0.75, 0.3, 2
+jacobi | n:u, alpha, beta, x | jacobi(n, alpha, beta, x) | Jacobi polynomial | C3A9 | 5, 0.5, 1.5, 0.3
+jacobi_derivative | n:u, alpha, beta, x, k:u | jacobi_derivative(n, alpha, beta, x, k) | Derivative of order k of the Jacobi polynomial | C3A9 | 5, 0.5, 1.5, 0.3, 2
+spherical_harmonic | n:u, m:i, theta, phi | spherical_harmonic(n, m, theta, phi) | Spherical harmonic Y_n^m (theta polar, phi azimuthal) | C9 | 3, 2, 0.8, 0.4
+spherical_harmonic_r | n:u, m:i, theta, phi | spherical_harmonic_r(n, m, theta, phi) | Real part of the spherical harmonic | C9 | 3, 2, 0.8, 0.4
+spherical_harmonic_i | n:u, m:i, theta, phi | spherical_harmonic_i(n, m, theta, phi) | Imaginary part of the spherical harmonic | C9 | 3, 2, 0.8, 0.4
+cyl_bessel_j | v, x | cyl_bessel_j(v, x) | Bessel function of the first kind J_v(x) | C10A3 | 0.5, 2.5
+cyl_neumann | v, x | cyl_neumann(v, x) | Bessel function of the second kind Y_v(x) | C10A3 | 0.5, 2.5
+cyl_bessel_i | v, x | cyl_bessel_i(v, x) | Modified Bessel function of the first kind I_v(x) | C10B3 | 0.5, 2.5
+cyl_bessel_k | v, x | cyl_bessel_k(v, x) | Modified Bessel function of the second kind K_v(x) | C10B3 | 0.5, 2.5
+cyl_bessel_j_prime | v, x | cyl_bessel_j_prime(v, x) | Derivative of J_v(x) with respect to x | C10A3 | 0.5, 2.5
+cyl_neumann_prime | v, x | cyl_neumann_prime(v, x) | Derivative of Y_v(x) with respect to x | C10A3 | 0.5, 2.5
+cyl_bessel_i_prime | v, x | cyl_bessel_i_prime(v, x) | Derivative of I_v(x) with respect to x | C10B3 | 0.5, 2.5
+cyl_bessel_k_prime | v, x | cyl_bessel_k_prime(v, x) | Derivative of K_v(x) with respect to x | C10B3 | 0.5, 2.5
+sph_bessel | n:u, x | sph_bessel(n, x) | Spherical Bessel function of the first kind j_n(x) | C10G | 2, 3.5
+sph_neumann | n:u, x | sph_neumann(n, x) | Spherical Bessel function of the second kind y_n(x) | C10G | 2, 3.5
+sph_bessel_prime | n:u, x | sph_bessel_prime(n, x) | Derivative of the spherical Bessel function j_n(x) | C10G | 2, 3.5
+sph_neumann_prime | n:u, x | sph_neumann_prime(n, x) | Derivative of the spherical Bessel function y_n(x) | C10G | 2, 3.5
+cyl_bessel_j_zero | v, m:i | cyl_bessel_j_zero(v, m) | Positive zero number m of J_v(x) | C10E | 2.5, 3
+cyl_neumann_zero | v, m:i | cyl_neumann_zero(v, m) | Positive zero number m of Y_v(x) | C10E | 2.5, 3
+cyl_hankel_1 | v, x | cyl_hankel_1(v, x) | Hankel function of the first kind H1_v(x) | C10A3 | 0.5, 2.5
+cyl_hankel_2 | v, x | cyl_hankel_2(v, x) | Hankel function of the second kind H2_v(x) | C10A3 | 0.5, 2.5
+sph_hankel_1 | v, x | sph_hankel_1(v, x) | Spherical Hankel function of the first kind | C10G | 2, 3.5
+sph_hankel_2 | v, x | sph_hankel_2(v, x) | Spherical Hankel function of the second kind | C10G | 2, 3.5
+airy_ai | x | airy_ai(x) | Airy function Ai(x) | C10D | -2.5
+airy_bi | x | airy_bi(x) | Airy function Bi(x) | C10D | 1.5
+airy_ai_prime | x | airy_ai_prime(x) | Derivative of the Airy function Ai(x) | C10D | 1.5
+airy_bi_prime | x | airy_bi_prime(x) | Derivative of the Airy function Bi(x) | C10D | 1.5
+airy_ai_zero | m:i | airy_ai_zero<double>(m) | Zero number m of Ai(x) | C10D | 3
+airy_bi_zero | m:i | airy_bi_zero<double>(m) | Zero number m of Bi(x) | C10D | 3
+ellint_rf | x, y, z | ellint_rf(x, y, z) | Carlson elliptic integral R_F | C14 | 1, 2, 3
+ellint_rd | x, y, z | ellint_rd(x, y, z) | Carlson elliptic integral R_D | C14 | 1, 2, 3
+ellint_rj | x, y, z, p | ellint_rj(x, y, z, p) | Carlson elliptic integral R_J | C14 | 1, 2, 3, 0.5
+ellint_rc | x, y | ellint_rc(x, y) | Carlson elliptic integral R_C | C14 | 1, 2
+ellint_rg | x, y, z | ellint_rg(x, y, z) | Carlson elliptic integral R_G | C14 | 1, 2, 3
+ellint_1 | k, phi | ellint_1(k, phi) | Elliptic integral of the first kind F(phi, k) | C14 | 0.5, 1.2
+comp_ellint_1 | k | ellint_1(k) | Complete elliptic integral of the first kind K(k) | C14 | 0.5
+ellint_2 | k, phi | ellint_2(k, phi) | Elliptic integral of the second kind E(phi, k) | C14 | 0.5, 1.2
+comp_ellint_2 | k | ellint_2(k) | Complete elliptic integral of the second kind E(k) | C14 | 0.5
+ellint_3 | k, n, phi | ellint_3(k, n, phi) | Elliptic integral of the third kind Pi(n, phi, k) | C14 | 0.5, 0.3, 1.2
+comp_ellint_3 | k, n | ellint_3(k, n) | Complete elliptic integral of the third kind Pi(n, k) | C14 | 0.5, 0.3
+ellint_d | k, phi | ellint_d(k, phi) | Elliptic integral D(phi, k) = (F - E)/k^2 | C14 | 0.5, 1.2
+comp_ellint_d | k | ellint_d(k) | Complete elliptic integral D(k) | C14 | 0.5
+jacobi_zeta | k, phi | jacobi_zeta(k, phi) | Jacobi zeta function | C14 | 0.5, 1.2
+heuman_lambda | k, phi | heuman_lambda(k, phi) | Heuman lambda function | C14 | 0.5, 1.2
+jacobi_sn | k, u | jacobi_sn(k, u) | Jacobi elliptic function sn(u, k) | C13 | 0.5, 1.2
+jacobi_cn | k, u | jacobi_cn(k, u) | Jacobi elliptic function cn(u, k) | C13 | 0.5, 1.2
+jacobi_dn | k, u | jacobi_dn(k, u) | Jacobi elliptic function dn(u, k) | C13 | 0.5, 1.2
+jacobi_cd | k, u | jacobi_cd(k, u) | Jacobi elliptic function cd(u, k) | C13 | 0.5, 1.2
+jacobi_cs | k, u | jacobi_cs(k, u) | Jacobi elliptic function cs(u, k) | C13 | 0.5, 1.2
+jacobi_dc | k, u | jacobi_dc(k, u) | Jacobi elliptic function dc(u, k) | C13 | 0.5, 1.2
+jacobi_ds | k, u | jacobi_ds(k, u) | Jacobi elliptic function ds(u, k) | C13 | 0.5, 1.2
+jacobi_nc | k, u | jacobi_nc(k, u) | Jacobi elliptic function nc(u, k) | C13 | 0.5, 1.2
+jacobi_nd | k, u | jacobi_nd(k, u) | Jacobi elliptic function nd(u, k) | C13 | 0.5, 1.2
+jacobi_ns | k, u | jacobi_ns(k, u) | Jacobi elliptic function ns(u, k) | C13 | 0.5, 1.2
+jacobi_sc | k, u | jacobi_sc(k, u) | Jacobi elliptic function sc(u, k) | C13 | 0.5, 1.2
+jacobi_sd | k, u | jacobi_sd(k, u) | Jacobi elliptic function sd(u, k) | C13 | 0.5, 1.2
+jacobi_theta1 | x, q | jacobi_theta1(x, q) | Jacobi theta function 1 with nome q | C13 | 0.5, 0.2
+jacobi_theta2 | x, q | jacobi_theta2(x, q) | Jacobi theta function 2 with nome q | C13 | 0.5, 0.2
+jacobi_theta3 | x, q | jacobi_theta3(x, q) | Jacobi theta function 3 with nome q | C13 | 0.5, 0.2
+jacobi_theta4 | x, q | jacobi_theta4(x, q) | Jacobi theta function 4 with nome q | C13 | 0.5, 0.2
+jacobi_theta3m1 | x, q | jacobi_theta3m1(x, q) | Jacobi theta function 3 minus 1 | C13 | 0.5, 0.001
+jacobi_theta4m1 | x, q | jacobi_theta4m1(x, q) | Jacobi theta function 4 minus 1 | C13 | 0.5, 0.001
+jacobi_theta1tau | x, tau | jacobi_theta1tau(x, tau) | Jacobi theta function 1, nome exp(-pi tau) | C13 | 0.5, 0.6
+jacobi_theta2tau | x, tau | jacobi_theta2tau(x, tau) | Jacobi theta function 2, nome exp(-pi tau) | C13 | 0.5, 0.6
+jacobi_theta3tau | x, tau | jacobi_theta3tau(x, tau) | Jacobi theta function 3, nome exp(-pi tau) | C13 | 0.5, 0.6
+jacobi_theta4tau | x, tau | jacobi_theta4tau(x, tau) | Jacobi theta function 4, nome exp(-pi tau) | C13 | 0.5, 0.6
+jacobi_theta3m1tau | x, tau | jacobi_theta3m1tau(x, tau) | Jacobi theta function 3 minus 1, nome exp(-pi tau) | C13 | 0.5, 2
+jacobi_theta4m1tau | x, tau | jacobi_theta4m1tau(x, tau) | Jacobi theta function 4 minus 1, nome exp(-pi tau) | C13 | 0.5, 2
+zeta | s | zeta(s) | Riemann zeta function | C7 | 3
+expint | x | expint(x) | Exponential integral Ei(x) | C5 | 1.5
+expint_n | n:u, x | expint(n, x) | Exponential integral E_n(x) | C5 | 2, 1.5
+hypergeometric_1f0 | a, z | hypergeometric_1F0(a, z) | Hypergeometric function 1F0(a; ; z) | C11 | 0.5, 0.3
+hypergeometric_0f1 | b, z | hypergeometric_0F1(b, z) | Hypergeometric function 0F1(; b; z) | C11 | 1.5, 0.7
+hypergeometric_2f0 | a1, a2, z | hypergeometric_2F0(a1, a2, z) | Hypergeometric function 2F0(a1, a2; ; z) | C11 | -3, 2.5, 0.4
+hypergeometric_1f1 | a, b, z | hypergeometric_1F1(a, b, z) | Confluent hypergeometric function 1F1(a; b; z) | C11 | 1.5, 2.5, 3
+hypergeometric_1f1_regularized | a, b, z | hypergeometric_1F1_regularized(a, b, z) | Regularized confluent hypergeometric function 1F1(a; b; z)/Gamma(b) | C11 | 1.5, 2.5, 3
+log_hypergeometric_1f1 | a, b, z | log_hypergeometric_1F1(a, b, z) | Logarithm of the absolute value of 1F1(a; b; z) | C11 | 1.5, 2.5, 900
+lambert_w0 | z | lambert_w0(z) | Lambert W function, principal branch | C4B | 1
+lambert_wm1 | z | lambert_wm1(z) | Lambert W function, branch -1 | C4B | -0.2
+lambert_w0_prime | z | lambert_w0_prime(z) | Derivative of the principal branch of the Lambert W function | C4B | 1
+lambert_wm1_prime | z | lambert_wm1_prime(z) | Derivative of the branch -1 of the Lambert W function | C4B | -0.2
+sin_pi | x | sin_pi(x) | sin(pi x) without rounding of pi x | C4A | 0.75
+cos_pi | x | cos_pi(x) | cos(pi x) without rounding of pi x | C4A | 0.75
+log1p | x | log1p(x) | log(1 + x), accurate near x = 0 | C4B | 1e-9
+log1pmx | x | log1pmx(x) | log(1 + x) - x, accurate near x = 0 | C4B | 1e-3
+expm1 | x | expm1(x) | exp(x) - 1, accurate near x = 0 | C4B | 1e-9
+cbrt | x | cbrt(x) | Cube root | C2 | 20
+rsqrt | x | rsqrt(x) | Reciprocal of the square root | C2 | 20
+sqrt1pm1 | x | sqrt1pm1(x) | sqrt(1 + x) - 1, accurate near x = 0 | C2 | 1e-9
+powm1 | x, y | powm1(x, y) | x^y - 1, accurate when x^y is close to 1 | C2 | 1.001, 0.01
+pow1p | x, y | pow1p(x, y) | (1 + x)^y, accurate when x is small | C2 | 1e-9, 1e8
+hypot | x, y | hypot(x, y) | sqrt(x^2 + y^2) without overflow | C2 | 3, 4
+sinc_pi | x | sinc_pi(x) | sin(x)/x | C4A | 0.5
+sinhc_pi | x | sinhc_pi(x) | sinh(x)/x | C4C | 0.5
+acosh | x | acosh(x) | Inverse hyperbolic cosine | C4C | 1.5
+asinh | x | asinh(x) | Inverse hyperbolic sine | C4C | 1.5
+atanh | x | atanh(x) | Inverse hyperbolic tangent | C4C | 0.5
+logaddexp | x1, x2 | logaddexp(x1, x2) | log(exp(x1) + exp(x2)) without overflow | C4B | 1000, 1001
+logit | p | logit(p) | Logit function log(p/(1 - p)) | C4B | 0.8
+logistic_sigmoid | x | logistic_sigmoid(x) | Logistic sigmoid 1/(1 + exp(-x)) | C4B | 1.5
+bernoulli_b2n | n:i | bernoulli_b2n<double>(n) | Bernoulli number B_2n | C1 | 10
+tangent_t2n | n:i | tangent_t2n<double>(n) | Tangent number T_2n | C1 | 5
+fibonacci | n:u | double(boost::math::fibonacci<unsigned long long>(n)) | Fibonacci number | C1 | 50
+prime | n:u | double(boost::math::prime(n)) | Prime number with index n (index 0 gives 2, up to index 9999) | C1 | 99
+prime_count | n:u | double(boost::math::prime_count(std::uint64_t(n))) | Number of primes smaller than n | C1 | 100000
+float_next | x | float_next(x) | Next larger number that can be represented | A6 | 1
+float_prior | x | float_prior(x) | Next smaller number that can be represented | A6 | 1
+nextafter | x, y | boost::math::nextafter(x, y) | Next representable number from x in the direction of y | A6 | 1, 2
+float_advance | x, n:i | float_advance(x, n) | Number reached after n steps between representable numbers | A6 | 1, 10
+float_distance | a, b | float_distance(a, b) | Number of representable numbers between a and b | A6 | 1, 1.000000000001
+ulp | x | ulp(x) | Distance between x and its neighbour (unit in the last place) | A6 | 1000
+relative_difference | a, b | relative_difference(a, b) | Relative difference of two numbers | A3 | 1, 1.001
+epsilon_difference | a, b | epsilon_difference(a, b) | Relative difference in units of the machine precision | A3 | 1, 1.000000000001
+round | x | boost::math::round(x) | Nearest integer, halves away from zero | C1 | 2.5
+trunc | x | boost::math::trunc(x) | Integer part | C1 | -2.7
+agm | a, g | tools::agm(a, g) | Arithmetic-geometric mean | C14 | 24, 6
+cardinal_b_spline | n:u, x | drv::bspl(n, 0, x) | Cardinal B-spline of degree n (0 to 10) centred at zero | E1A | 3, 0.4
+cardinal_b_spline_prime | n:u, x | drv::bspl(n, 1, x) | First derivative of the cardinal B-spline of degree n (2 to 10) | E1A | 3, 0.4
+cardinal_b_spline_double_prime | n:u, x | drv::bspl(n, 2, x) | Second derivative of the cardinal B-spline of degree n (3 to 10) | E1A | 4, 0.4
+forward_cardinal_b_spline | n:u, x | drv::bspl(n, 3, x) | Cardinal B-spline of degree n (0 to 10) with support from 0 to n + 1 | E1A | 3, 1.4
+c_acos | z:c | boost::math::acos(z) | Inverse cosine of a complex number | C4A | 0.5+0.5i
+c_asin | z:c | boost::math::asin(z) | Inverse sine of a complex number | C4A | 0.5+0.5i
+c_atan | z:c | boost::math::atan(z) | Inverse tangent of a complex number | C4A | 0.5+0.5i
+c_acosh | z:c | boost::math::acosh(z) | Inverse hyperbolic cosine of a complex number | C4C | 0.5+0.5i
+c_asinh | z:c | boost::math::asinh(z) | Inverse hyperbolic sine of a complex number | C4C | 0.5+0.5i
+c_atanh | z:c | boost::math::atanh(z) | Inverse hyperbolic tangent of a complex number | C4C | 0.5+0.5i
+c_fabs | z:c | boost::math::fabs(z) | Absolute value of a complex number | A4 | 3+4i
+c_sinc_pi | z:c | boost::math::sinc_pi(z) | sin(z)/z of a complex number | C4A | 0.5+0.5i
+c_sinhc_pi | z:c | boost::math::sinhc_pi(z) | sinh(z)/z of a complex number | C4C | 0.5+0.5i

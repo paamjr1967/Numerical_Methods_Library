@@ -25,7 +25,7 @@ def _back(v, t):
 def index(p):
     g = guided_index()
     r = [[k, c['name'], c['purpose'], c['cat'], int(c['user']), c['lib'], int(k in engine.EXAMPLES), int(k in g)] for k, c in engine.CATALOG.items()]
-    r += [[k, k, c['purpose'], c['cat'], 1, c['lib'], 1, 0] for k, c in engine.GSL.items()]
+    r += [[k, k, c['purpose'], c['cat'], 1, c['lib'], 1, 0] for k, c in engine.MORE.items()]
     return {'version': VERSION, 'routines': r, 'classes': engine.CLASSES, 'guided': [[k, v['category'], v['title'], v['description'], int(k in engine.CATALOG)] for k, v in g.items()],
             'functions': sorted(expr.FUN) + sorted(expr.SPECIAL)}
 
@@ -37,7 +37,7 @@ def _default(c, a):
     if a['t'] == 'I': return '1' if n.startswith('inc') else '3' if n in ('n', 'm', 'lda', 'nm') else '0'
     return ''
 def routine(p):
-    if p['id'] in engine.GSL: return _gsl(p['id'])
+    if p['id'] in engine.MORE: return _form(p['id'])
     k = p['id'].lower(); c = engine.CATALOG[k]; ex = engine.EXAMPLES.get(k, {}); f = []
     for a in c['args']:
         g = dict(a); g['example'] = ex.get(a['n']); g['default'] = _default(c, a) if a['k'] == 's' else ''
@@ -48,26 +48,45 @@ def routine(p):
             g['help'] = ('Type the value of %s. ' % g['call'] if s['kind'] == 'F' else 'Type one assignment per line for %s. ' % g['call']) + ('Subscripts start at 1, for example %s[1]. ' % arr[0] if arr else '')
         f.append(g)
     return {'id': k, 'name': c['name'], 'purpose': c['purpose'], 'cat': [[x, engine.CLASSES.get(x, '')] for x in c['cat']], 'lib': c['lib'], 'kind': c['kind'], 'ret': c['ret'],
-            'user': c['user'], 'args': f, 'guided': k in guided_index(), 'example': k in engine.EXAMPLES}
-def _gsl(k):
-    c = engine.GSL[k]; f = []
+            'user': c['user'], 'args': f, 'guided': k in guided_index(), 'example': k in engine.EXAMPLES, 'sweep': _sweep(c)}
+def _sweep(c):
+    """arguments that can vary in the table and graph of a function"""
+    if c['kind'] != 'F' or any(a['k'] != 's' for a in c['args']) or c['lib'].startswith(('GSL', 'Boost')) and 'nat' not in c: return []
+    return [a['n'] for a in c['args'] if a['t'] in ('R', 'D', 'I') and a['i'] != 'o' and 'choices' not in a]
+def _groups(c):
+    """lists that belong together are typed side by side in one table"""
+    if 'groups' in c: return c['groups']
+    r = []; run = []; n = lambda a: len(str(a['ex']).split('\n'))
+    for a in c['args'] + [{'k': ''}]:
+        ok = a['k'] == 'a' and len(a['d']) == 1 and a['t'] == 'D' and a['ex'] and n(a) > 1
+        if ok and (not run or n(run[0]) == n(a)) and len(run) < 5: run.append(a); continue
+        if len(run) > 1: r.append([x['n'] for x in run])
+        run = [a] if ok else []
+    return r
+def _form(k):
+    c = engine.MORE[k]; f = []
     for a in c['args']:
-        q = dict(a); q['example'] = q.pop('ex'); q['default'] = q['example'] if 'choices' in a or a['k'] == 's' and a['t'] == 'I' else ''
+        q = dict(a); q['label'] = a['n'].replace('_', ' '); q['example'] = q.pop('ex'); q['default'] = q['example'] if 'choices' in a or a['k'] == 's' and a['t'] == 'I' else ''
         if a['k'] == 'f':
             s = a['sig']; arr = [x['n'].lower() for x in s['args'] if x['k'] == 'a']; q['call'] = '%s(%s)' % (a['n'], ', '.join(x['n'] for x in s['args'])); q['names'] = [x['n'].lower() for x in s['args']]; q['arrays'] = arr
             q['help'] = ('Type the value of %s. ' % q['call'] if s['kind'] == 'F' else 'Type one assignment per line for %s. ' % q['call']) + ('Subscripts start at 1, for example %s[1]. ' % arr[0] if arr else '')
         f.append(q)
-    return {'id': k, 'name': k, 'purpose': c['purpose'], 'cat': [[x, engine.CLASSES.get(x, '')] for x in c['cat']], 'lib': c['lib'], 'kind': c['kind'], 'ret': c['ret'], 'user': True, 'args': f, 'guided': False, 'example': True}
+    return {'id': k, 'name': k, 'purpose': c['purpose'], 'cat': [[x, engine.CLASSES.get(x, '')] for x in c['cat']], 'lib': c['lib'], 'kind': c['kind'], 'ret': c['ret'], 'user': True, 'args': f, 'guided': False, 'example': True,
+            'help': c.get('help', ''), 'groups': _groups(c), 'sweep': _sweep(c)}
+def _boost_docs(k):
+    c = engine.BOOST[k]; return {'title': k, 'signature': 'Boost.Math 1.93.0, translated to Python', 'table': _table(c), 'doc': engine.boostrun.documentation(k), 'refs': 'Agrawal, N., Bikineev, A., Borland, M., Bristow, P. A., Guazzone, M., Kormanyos, C., Holin, H., Lalande, B., Maddock, J., Miller, E., Murphy, J., Pulver, M., Råde, J., Sobotta, B., Sewani, G., Thompson, N., van den Berg, T., Walker, D., Zhang, X. et al., Math Toolkit, https://www.boost.org/doc/libs/latest/libs/math/doc/html/index.html'}
+def _table(c): return [[a['n'], 'function' if a['k'] == 'f' else 'optional input' if a.get('opt') else 'input', 'user function' if a['k'] == 'f' else 'one of: ' + ', '.join(a['choices']) if 'choices' in a else {'I': 'integer', 'D': 'real', 'C': 'complex', 'S': 'text'}[a['t']], '' if a['k'] != 'a' else 'table' if len(a['d']) == 2 else 'list'] for a in c['args']]
 def _gsl_docs(k):
+    if k in engine.BOOST: return _boost_docs(k)
     c = engine.GSL[k]; d = gslrun.documentation(); L = [c['purpose']]
     if 'nat' in c: L.append('In the calculator and inside other expressions: %s(%s)' % (k, ', '.join(a['n'] for a in c['args'])))
     fs = list(dict.fromkeys([c['fn']] if 'fn' in c else [k] + c['uses'])); fs = [f for f in fs if f in d['call']]
     if fs: L.append('FUNCTIONS OF THE LIBRARY THAT ARE USED')
     for f in fs: L.append(d['call'][f] + '\nsource: ' + d['file'][f] + ('\n\n' + d['text'][f] if f in d['text'] else ''))
-    t = [[a['n'], 'function' if a['k'] == 'f' else 'optional input' if a.get('opt') else 'input', 'user function' if a['k'] == 'f' else 'one of: ' + ', '.join(a['choices']) if 'choices' in a else {'I': 'integer', 'D': 'real', 'C': 'complex', 'S': 'text'}[a['t']], '' if a['k'] != 'a' else 'table' if len(a['d']) == 2 else 'list'] for a in c['args']]
+    t = _table(c)
     return {'title': k, 'signature': 'GNU Scientific Library 2.9, translated to Python', 'table': t, 'doc': '\n\n'.join(L), 'refs': 'Galassi, M. et al., GNU Scientific Library Reference Manual, https://www.gnu.org/software/gsl/'}
 def docs(p):
-    if p['id'] in engine.GSL: return _gsl_docs(p['id'])
+    if p['id'] in engine.MORE: return _gsl_docs(p['id'])
     k = p['id'].lower(); d = dict(engine.docs(k)); d['signature'] = '%s(%s)' % (engine.CATALOG[k]['name'], ', '.join(a['n'] for a in engine.CATALOG[k]['args']))
     d['table'] = [[a['n'], {'i': 'input', 'o': 'output', 'io': 'input / output'}[a['i']] if a['k'] != 'f' else 'function', {'I': 'integer', 'R': 'real', 'D': 'real', 'C': 'complex', 'L': 'logical', 'S': 'text'}[a['t']] if a['k'] != 'f' else 'user function',
                    '×'.join(('' if x[0] == '1' else x[0] + ':') + x[1] for x in a['d']) if a['k'] == 'a' else ''] for a in engine.CATALOG[k]['args']]
@@ -82,14 +101,47 @@ def run(p):
     for o in r['outputs']:
         o['v'] = _plain(o['v']) if o['k'] == 's' else [[_plain(x) for x in q] for q in o['v']]; out.append(o)
     res = {'outputs': _display(out, p), 'messages': r['messages']}
-    if p['id'] in engine.GSL:
-        t = next((o for o in out if o.get('columns') and o['n'] in ('solution', 'interpolation', 'fit', 'histogram', 'transform', 'result', 'L-curve', 'spectrum')), None)
-        if t and len(t['v']) > 1: res['plot'] = {'type': '2d', 'curves': _curves(t)}
+    if p['id'] in engine.MORE:
+        c = engine.MORE[p['id']]; h = c.get('plot'); names = (h['table'],) if h else PLOTTED
+        t = next((o for o in out if o.get('columns') and o['n'] in names), None)
+        if t and len(t['v']) > 1: res['plot'] = {'type': '2d', 'curves': _curves(t, h) + _data(p, c, t)}
     return res
-def _curves(t):
-    c = t['columns']; x = next(i for i, n in enumerate(c) if n != 'position'); keep = [i for i in range(len(c)) if i > x and c[i] not in ('residual', 'from', 'to', 'phase', 'scale', 'outlier', 'cumulative')][:6]
+PLOTTED = ('solution', 'interpolation', 'curve', 'distribution', 'fit', 'histogram', 'transform', 'result', 'L-curve', 'spectrum')
+def _curves(t, h=None):
+    c = t['columns']
+    if h: x, keep = h['x'], h['y']
+    else: x = next(i for i, n in enumerate(c) if n != 'position'); keep = [i for i in range(len(c)) if i > x and c[i] not in ('residual', 'from', 'to', 'phase', 'scale', 'outlier', 'cumulative' if t['n'] != 'distribution' else '')][:6]
     if t['n'] == 'result': keep = [i for i in range(1, len(c)) if c[i] in ('x', 'result')]; x = 0
-    return [{'label': c[i], 'x': [q[x] for q in t['v']], 'y': [q[i] if not isinstance(q[i], str) else None for q in t['v']]} for i in keep]
+    return [{'label': c[i] if c[x] != 'x' or not h else 'curve', 'x': [q[x] for q in t['v']], 'y': [q[i] if not isinstance(q[i], str) else None for q in t['v']], **({'dots': True} if t['n'] == 'fit' and c[i] == 'y' or c[i] == 'probability' else {})} for i in keep]
+def _data(p, c, t):
+    """points typed by the user, drawn over an interpolated curve"""
+    v = p['values']; f = lambda n: [engine.number(x, 'D') for r in engine._cells(v.get(n) or []) for x in r if x != '']
+    if not c['lib'].startswith('Boost') or t['n'] != 'curve': return []
+    if p['id'] == 'boost_curve_through_points': r = [[engine.number(x, 'D') for x in q] for q in engine._cells(v['points'])]; return [{'label': 'points', 'x': [q[0] for q in r], 'y': [q[1] for q in r], 'dots': True}]
+    if 'interpolate' not in p['id']: return []
+    y = f('y'); x = f('x') if 'x' in v else [_num(v, 'start') + i*_num(v, 'step') for i in range(len(y))]
+    return [{'label': 'data', 'x': x, 'y': y, 'dots': True}]
+def sweep(p):
+    """values of a function while one argument varies: table and graph"""
+    k = p['id'] if p['id'] in engine.MORE else p['id'].lower(); c = engine.MORE.get(k) or engine.CATALOG[k]; A = c['args']; w = p['variable']
+    if w not in _sweep(c): raise ValueError('This function has no graph')
+    v = p['values']; g = [None if a['n'] == w else 0 if a['i'] == 'o' else engine.number(v[a['n']], a['t']) for a in A]; j = next(i for i, a in enumerate(A) if a['n'] == w); whole = A[j]['t'] == 'I'
+    if p.get('a') in (None, '') or p.get('b') in (None, ''):
+        x = float(engine.number(v[w], 'D')); d = abs(x) if x else 1.0; a, b = (0.0, max(2*x, 10.0)) if whole else (x - d, x + d)
+    else: a, b = _num(p, 'a'), _num(p, 'b')
+    if not a < b or math.isinf(b - a): raise ValueError('The lower limit must be smaller than the upper limit')
+    n = max(2, min(int(engine.number(p.get('n') or 200, 'I')), 2000)); X = sorted({round(a + (b - a)*i/n) for i in range(n + 1)}) if whole else [a + (b - a)*i/n for i in range(n + 1)]
+    f = expr.lib_function(k); rows = []
+    for x in X:
+        g[j] = x
+        try: y = f(*g)
+        except (ArithmeticError, ValueError, IndexError, TypeError): y = math.nan
+        rows.append([x, y.real, y.imag] if isinstance(y, complex) else [x, float(y)])
+    m = max(len(r) for r in rows); rows = [r + [math.nan]*(m - len(r)) for r in rows]
+    if all(r[1] != r[1] for r in rows): raise ValueError('The function has no real values in this interval')
+    t = {'n': 'table', 'k': 'm', 't': 'D', 'v': [[_plain(x) for x in r] for r in rows], 'columns': [w] + (['value'] if m == 2 else ['real part', 'imaginary part'])}
+    q = [{'label': n, 'x': [r[0] for r in t['v']], 'y': [None if isinstance(r[i + 1], str) else r[i + 1] for r in t['v']], **({'dots': True} if whole else {})} for i, n in enumerate(t['columns'][1:])]
+    return {'outputs': _display([t], p), 'messages': [], 'plot': {'type': '2d', 'curves': q}, 'a': a, 'b': b, 'n': n}
 def reformat(p): return {'outputs': _display(p['outputs'], p)}
 
 def calc(p):
@@ -104,6 +156,9 @@ def _mm(s):
     try: return expr.mathml(s)
     except Exception: return ''
 def equation(p): return {'mathml': expr.mathml(p['expression'])}
+def equations(p):
+    """preview of each line of a function typed by the user; empty where a line is not an equation"""
+    return {'mathml': [_mm(l.strip()) if l.strip() else '' for l in p['lines']]}
 def to_latex(p): return {'latex': latex.to_latex(p['expression'])}
 def from_latex(p):
     t = latex.to_text(p['latex'], p.get('names', ()), p.get('arrays', ())); return {'expression': t, 'mathml': _mm(t)}
@@ -142,7 +197,7 @@ def guided_run(p):
     if q: r['plot'] = {'type': '2d', 'curves': [{'label': q['ylabel'], 'x': q['x'], 'y': q['y']}]} if q['type'] == 'line' else {'type': '3d', 'x': q['x'], 'y': q['y'], 'z': q['z'], 'label': 'f(x, y)'}
     return r
 
-ROUTES = {f.__name__: f for f in (index, routine, docs, run, reformat, calc, equation, to_latex, from_latex, plot2, plot3, guided, guided_run)}
+ROUTES = {f.__name__: f for f in (index, routine, docs, run, reformat, calc, equation, equations, to_latex, from_latex, plot2, plot3, guided, guided_run, sweep)}
 def handle(name, payload):
     """JSON text in, JSON text out"""
     try: return json.dumps({'ok': ROUTES[name](json.loads(payload) if isinstance(payload, str) else payload)}, allow_nan=False)

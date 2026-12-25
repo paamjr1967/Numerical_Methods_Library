@@ -1,0 +1,41 @@
+# name | parameters = example (range note) | constructor | title | discrete | x example
+arcsine | lower=0, upper=1 | arcsine_distribution<>(lower, upper) | arcsine | 0 | 0.3
+bernoulli | p=0.3 | bernoulli_distribution<>(p) | Bernoulli | 1 | 0
+beta | alpha=2, beta=3 | beta_distribution<>(alpha, beta) | beta | 0 | 0.3
+binomial | n=20, p=0.3 | binomial_distribution<>(n, p) | binomial | 1 | 6
+cauchy | location=0, scale=1 | cauchy_distribution<>(location, scale) | Cauchy-Lorentz | 0 | 0.7
+chi_squared | df=5 | chi_squared_distribution<>(df) | chi-squared | 0 | 4
+exponential | lambda=0.5 | exponential_distribution<>(lambda) | exponential | 0 | 1.5
+extreme_value | location=0, scale=1 | extreme_value_distribution<>(location, scale) | extreme value (Gumbel) | 0 | 0.7
+fisher_f | df1=5, df2=10 | fisher_f_distribution<>(df1, df2) | Fisher F | 0 | 1.5
+gamma | shape=3, scale=2 | gamma_distribution<>(shape, scale) | gamma | 0 | 5
+generalized_extreme_value | location=0, scale=1, shape=0.2 | generalized_extreme_value_distribution<>(location, scale, shape) | generalized extreme value | 0 | 0.7
+geometric | p=0.3 | geometric_distribution<>(p) | geometric | 1 | 2
+holtsmark | location=0, scale=1 | holtsmark_distribution<>(location, scale) | Holtsmark | 0 | 0.7
+hyperexponential | p1=0.3, lambda1=0.5, p2=0.7, lambda2=1.5 | drv::hyper(p1, lambda1, p2, lambda2) | hyperexponential (two phases) | 0 | 0.7
+hypergeometric | r=50, n=60, N=500 | hypergeometric_distribution<>(drv::cnt(r), drv::cnt(n), drv::cnt(N)) | hypergeometric | 1 | 6
+inverse_chi_squared | df=5, scale=0.2 | inverse_chi_squared_distribution<>(df, scale) | inverse chi-squared | 0 | 0.3
+inverse_gamma | shape=5, scale=1 | inverse_gamma_distribution<>(shape, scale) | inverse gamma | 0 | 0.3
+inverse_gaussian | mean=1, scale=2 | inverse_gaussian_distribution<>(mean, scale) | inverse Gaussian (Wald) | 0 | 0.7
+kolmogorov_smirnov | n=100 | kolmogorov_smirnov_distribution<>(n) | Kolmogorov-Smirnov | 0 | 0.08
+landau | location=0, scale=1 | landau_distribution<>(location, scale) | Landau | 0 | 0.7
+laplace | location=0, scale=1 | laplace_distribution<>(location, scale) | Laplace | 0 | 0.7
+logistic | location=0, scale=1 | logistic_distribution<>(location, scale) | logistic | 0 | 0.7
+lognormal | location=0, scale=0.5 | lognormal_distribution<>(location, scale) | log-normal | 0 | 1.5
+mapairy | location=0, scale=1 | mapairy_distribution<>(location, scale) | map-Airy | 0 | 0.7
+negative_binomial | r=5, p=0.4 | negative_binomial_distribution<>(r, p) | negative binomial | 1 | 6
+non_central_beta | alpha=2, beta=3, lambda=1 | non_central_beta_distribution<>(alpha, beta, lambda) | noncentral beta | 0 | 0.4
+non_central_chi_squared | df=5, lambda=2 | non_central_chi_squared_distribution<>(df, lambda) | noncentral chi-squared | 0 | 6
+non_central_f | df1=5, df2=10, lambda=2 | non_central_f_distribution<>(df1, df2, lambda) | noncentral F | 0 | 1.5
+non_central_t | df=10, delta=1 | non_central_t_distribution<>(df, delta) | noncentral t | 0 | 1.5
+normal | mean=0, sd=1 | normal_distribution<>(mean, sd) | normal (Gaussian) | 0 | 1.96
+pareto | scale=1, shape=5 | pareto_distribution<>(scale, shape) | Pareto | 0 | 1.5
+poisson | mean=4 | poisson_distribution<>(mean) | Poisson | 1 | 5
+rayleigh | sigma=1 | rayleigh_distribution<>(sigma) | Rayleigh | 0 | 1.5
+saspoint5 | location=0, scale=1 | saspoint5_distribution<>(location, scale) | SaS point5 | 0 | 0.7
+skew_normal | location=0, scale=1, shape=3 | skew_normal_distribution<>(location, scale, shape) | skew normal | 0 | 0.7
+students_t | df=10 | students_t_distribution<>(df) | Student t | 0 | 1.5
+triangular | lower=-1, mode=0, upper=1 | triangular_distribution<>(lower, mode, upper) | triangular | 0 | 0.3
+uniform | lower=0, upper=1 | uniform_distribution<>(lower, upper) | uniform | 0 | 0.3
+von_mises | mean=0, concentration=2 | von_mises_distribution<>(mean, concentration) | von Mises | 0 | 0.7
+weibull | shape=2, scale=1 | weibull_distribution<>(shape, scale) | Weibull | 0 | 0.7

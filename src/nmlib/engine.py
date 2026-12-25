@@ -4,13 +4,17 @@ from decimal import Decimal
 from . import _rt, expr
 try: from . import gslrun                   # GNU GPL part; the program also works when its files are removed
 except ImportError: gslrun = None
+from . import boostrun
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 def _load(n):
     with open(os.path.join(HERE, 'data', n), encoding='utf-8') as f: return json.load(f)
 CATALOG = _load('catalog.json'); CLASSES = _load('gams.json'); EXAMPLES = _load('examples.json')
 _docs = None
-expr.CATALOG = CATALOG; GSL = expr.GSL = gslrun.CATALOG if gslrun else {}
+GSL = gslrun.CATALOG if gslrun else {}; BOOST = boostrun.CATALOG
+MORE = {**GSL, **BOOST}                    # libraries whose names distinguish capitals and whose forms are complete problems
+expr.CATALOG = CATALOG; expr.MORE = MORE
+def runner(name): return boostrun if name in BOOST else gslrun
 PAD = 5000
 
 def docs(name):
@@ -87,7 +91,7 @@ def _cells(v):
 
 def call(name, values):
     """Run one routine.  values maps argument names to numbers, tables or function text."""
-    if name in GSL: return gslrun.call(name, values)
+    if name in MORE: return runner(name).call(name, values)
     name = name.lower(); c = CATALOG[name]; vals = {k.lower(): v for k, v in values.items()}; env = {}; refs = []; shape = {}
     for a in c['args']:
         n = a['n'].lower()

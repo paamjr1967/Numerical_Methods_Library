@@ -9,7 +9,7 @@ def main():
         n = todo.pop()
         if n in need: continue
         need.add(n); todo += re.findall(r'^from \.(\w+) import', (SRC / f'nmlib/checks/{n}.py').read_text(), re.M)
-    files = [p for p in SRC.glob('*.py') if p.name != 'server.py'] + [*SRC.glob('*.json'), *SRC.glob('nmlib/*.py'), *SRC.glob('nmlib/data/*.json'), *SRC.glob('nmlib/routines/*.py'), *SRC.glob('nmlib/gsl/**/*.py'),  *[p for p in (SRC / "nmlib/gsl/COPYING", SRC / "nmlib/gsl/AUTHORS") if p.exists()], SRC / 'nmlib/checks/__init__.py'] + [SRC / f'nmlib/checks/{n}.py' for n in need]
+    files = [p for p in SRC.glob('*.py') if p.name != 'server.py'] + [*SRC.glob('*.json'), *SRC.glob('nmlib/*.py'), *SRC.glob('nmlib/data/*.json'), *SRC.glob('nmlib/routines/*.py'), *SRC.glob('nmlib/gsl/**/*.py'), *SRC.glob('nmlib/boost/**/*.py'), *[p for p in (SRC / 'nmlib/boost/LICENSE_1_0.txt', SRC / "nmlib/gsl/COPYING", SRC / "nmlib/gsl/AUTHORS") if p.exists()], SRC / 'nmlib/checks/__init__.py'] + [SRC / f'nmlib/checks/{n}.py' for n in need]
     out = SRC / 'web/app.zip'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in sorted(files): z.writestr(zipfile.ZipInfo(p.relative_to(SRC).as_posix(), (2026, 1, 1, 0, 0, 0)), p.read_bytes(), zipfile.ZIP_DEFLATED)

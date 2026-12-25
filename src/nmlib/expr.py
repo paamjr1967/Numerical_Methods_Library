@@ -29,11 +29,26 @@ FUN.update(ln=_c(math.log, cmath.log), exp=_exp, abs=abs, gamma=math.gamma, lgam
            cot=lambda x: 1/math.tan(x), cbrt=lambda x: math.copysign(abs(x)**(1/3), x), log2=math.log2, mod=math.fmod, factorial=lambda n: math.gamma(n + 1),
            comb=math.comb, perm=math.perm, deg=math.degrees, rad=math.radians, re=lambda z: complex(z).real, im=lambda z: complex(z).imag, arg=lambda z: cmath.phase(z),
            conj=lambda z: complex(z).conjugate(), complex=complex)
+def _ieee(f):
+    """overflow gives infinity and division by zero gives infinity or NaN, as in compiled programs"""
+    def h(*v):
+        try: return f(*v)
+        except OverflowError: return math.inf
+        except ZeroDivisionError: return math.nan
+    return h
+def _pow_ieee(a, b):
+    try: return _pow(a, b)
+    except OverflowError: return complex(math.inf, math.nan) if isinstance(a, complex) or isinstance(b, complex) else -math.inf if a < 0 and b % 2 == 1 else math.inf
+    except ZeroDivisionError: return math.inf
+def _div_ieee(a, b):
+    try: return a/b
+    except ZeroDivisionError: return complex(math.nan, math.nan) if isinstance(a, complex) or isinstance(b, complex) else math.nan if a == 0 or a != a else math.copysign(math.inf, a)*math.copysign(1.0, b)
+    except OverflowError: return math.inf
 def _log(x, b=None): return FUN['ln'](x) if b is None else FUN['ln'](x)/FUN['ln'](b)
 FUN['log'] = _log
 CON = {'pi': math.pi, 'e': math.e, 'inf': math.inf, 'euler': 0.5772156649015329}
 OKB = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.FloorDiv)
-CATALOG = None; GSL = None   # set by the engine: allows library functions inside expressions
+CATALOG = None; MORE = None   # set by the engine: allows library functions inside expressions
 
 class ExpressionError(ValueError): pass
 
@@ -47,18 +62,20 @@ def normalise(s):
 def _bad(n, why='Unsupported syntax'): raise ExpressionError('%s: %s' % (why, ast.unparse(n) if hasattr(n, 'lineno') else type(n).__name__))
 
 class _Check(ast.NodeTransformer):
-    def __init__(self, names, arrays): self.names = set(names); self.arrays = set(arrays); self.assigned = set(); self.lib = {}
+    def __init__(self, names, arrays, ieee=False): self.ieee = ieee; self.names = set(names); self.arrays = set(arrays); self.assigned = set(); self.lib = {}
     def visit_Constant(self, n):
         if type(n.value) in (int, float, complex, bool): return n
         _bad(n, 'Only numbers are allowed')
     def visit_Name(self, n):
         k = n.id.lower()
         if isinstance(n.ctx, ast.Store): self.assigned.add(k); self.names.add(k)
+        elif k == 'i' and k not in self.names: return ast.copy_location(ast.Constant(1j), n)      # imaginary unit, unless i is a variable
         elif k not in self.names and k not in CON: raise ExpressionError('Unknown name "%s"' % n.id)
         return ast.copy_location(ast.Name(k, n.ctx), n)
     def visit_BinOp(self, n):
         if not isinstance(n.op, OKB): _bad(n)
         self.generic_visit(n)
+        if self.ieee and isinstance(n.op, (ast.Pow, ast.Div)): return ast.copy_location(ast.Call(ast.Name('_pow' if isinstance(n.op, ast.Pow) else '_div', ast.Load()), [n.left, n.right], []), n)
         if isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, int) and abs(n.right.value) < 1000):
             return ast.copy_location(ast.Call(ast.Name('_pow', ast.Load()), [n.left, n.right], []), n)
         return n
@@ -75,7 +92,7 @@ class _Check(ast.NodeTransformer):
         args = [self.visit(a) for a in n.args]
         if k in self.arrays: return self._sub(n, k, args)            # x(1) as well as x[1]
         if k in FUN: name = 'f_' + k
-        elif GSL and n.func.id in GSL and 'nat' in GSL[n.func.id]:     # these names distinguish capitals: gsl_sf_bessel_J0, gsl_sf_bessel_j0
+        elif MORE and n.func.id in MORE and 'nat' in MORE[n.func.id]:     # these names distinguish capitals: gsl_sf_bessel_J0, gsl_sf_bessel_j0
             self.lib[n.func.id] = 1; name = 'lib_' + n.func.id
         elif CATALOG and k in CATALOG and CATALOG[k]['kind'] == 'F':
             self.lib[k] = 1; name = 'lib_' + k
@@ -170,17 +187,15 @@ def _prod(f, a, b):
 SPECIAL = {'integral': _integral, 'sum': lambda f, a, b: math.fsum(f(k) for k in range(int(a), int(b) + 1)), 'prod': _prod, 'diff': _diff, 'solve': _solve}
 
 def lib_function(name):
-    if GSL and name in GSL:
-        from . import gslrun
-        return gslrun.simple(name)
     from . import engine
-    return engine.simple(name)
+    return engine.runner(name).simple(name) if name in engine.MORE else engine.simple(name)
 
 def _env(chk):
     g = {'__builtins__': {}, '_pow': _pow, 'range': range}
     g.update({'f_' + k: v for k, v in FUN.items()}); g.update(CON)
     g.update({'sp_' + k: v for k, v in SPECIAL.items()})
     for k in chk.lib: g['lib_' + k] = lib_function(k)
+    if chk.ieee: g.update({'f_' + k: _ieee(v) for k, v in FUN.items()}); g.update(_pow=_pow_ieee, _div=_div_ieee)
     return g
 
 def _parse(src, mode):
@@ -190,21 +205,21 @@ def _parse(src, mode):
     try: return ast.parse(s.strip() if mode == 'eval' else s, mode=mode)
     except SyntaxError as e: raise ExpressionError('Syntax error near "%s"' % (e.text or s).strip()[:60])
 
-def compile_expr(src, variables=()):
+def compile_expr(src, variables=(), ieee=False):
     """expression text -> Python callable of the given variables"""
-    t = _parse(src, 'eval'); chk = _Check([v.lower() for v in variables], []); t = chk.visit(t)
+    t = _parse(src, 'eval'); chk = _Check([v.lower() for v in variables], [], ieee); t = chk.visit(t)
     lam = ast.Expression(ast.Lambda(ast.arguments([], [ast.arg(v.lower()) for v in variables], None, [], [], None, []), t.body))
     return eval(compile(ast.fix_missing_locations(lam), '<expression>', 'eval'), _env(chk))
 
-def compile_procedure(src, sig):
+def compile_procedure(src, sig, ieee=False):
     """user text -> callable that follows the library calling convention"""
     if not sig: return lambda *a: 0.0
     a = sig['args']; names = [x['n'].lower() for x in a]; arrays = [x['n'].lower() for x in a if x['k'] == 'a']
     if sig['kind'] == 'F' and len(a) == 1 and a[0]['k'] == 's' and '\n' not in src.strip() and '=' not in re.sub(r'[<>=!]=', '', src):
-        f = compile_expr(src, names)
+        f = compile_expr(src, names, ieee)
         if sig['t'] == 'C': return lambda r: complex(f(r[0][r[1]]))
         return lambda r: float(f(r[0][r[1]]))
-    t = _parse(src, 'exec'); chk = _Check(names, arrays); t = chk.visit(t); body = t.body
+    t = _parse(src, 'exec'); chk = _Check(names, arrays, ieee); t = chk.visit(t); body = t.body
     if sig['kind'] == 'F':
         last = body[-1]
         if isinstance(last, ast.Expr): body[-1] = ast.Return(last.value)

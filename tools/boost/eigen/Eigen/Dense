@@ -1,0 +1,46 @@
+// Small dense matrices with the few operations that the CMA-ES header needs, in place of the Eigen library.  MIT License.
+#pragma once
+#include <vector>
+#include <cmath>
+#include <ostream>
+namespace Eigen {
+enum { Dynamic = -1 }; enum ComputationInfo { Success = 0, NoConvergence = 2 };
+template <class T, int R, int C = 1> struct Matrix;
+template <class T, int R> struct RowVector { std::vector<T> d; };
+template <class T, int R> struct Matrix<T, R, 1> {                       // column vector
+  std::vector<T> d; Matrix() {} explicit Matrix(std::size_t n) : d(n, T(0)) {}
+  T& operator[](std::size_t i) { return d[i]; } const T& operator[](std::size_t i) const { return d[i]; }
+  long size() const { return long(d.size()); } void resize(std::size_t n) { d.resize(n, T(0)); }
+  T squaredNorm() const { T s = 0; for (std::size_t i = 0; i < d.size(); ++i) s += d[i]*d[i]; return s; }
+  RowVector<T, R> transpose() const { RowVector<T, R> r; r.d = d; return r; }
+  typename std::vector<T>::iterator begin() { return d.begin(); } typename std::vector<T>::iterator end() { return d.end(); } };
+template <class T, int R> using Vector = Matrix<T, R, 1>;
+template <class T> struct Matrix<T, Dynamic, Dynamic> {
+  std::size_t n, m; std::vector<T> d; Matrix() : n(0), m(0) {} Matrix(std::size_t a, std::size_t b) : n(a), m(b), d(a*b, T(0)) {}
+  static Matrix Identity(std::size_t a, std::size_t b) { Matrix r(a, b); for (std::size_t i = 0; i < a; ++i) r.d[i*b + i] = T(1); return r; }
+  Matrix transpose() const { Matrix r(m, n); for (std::size_t i = 0; i < n; ++i) for (std::size_t j = 0; j < m; ++j) r.d[j*n + i] = d[i*m + j]; return r; }
+  Matrix& operator+=(const Matrix& b) { for (std::size_t i = 0; i < d.size(); ++i) d[i] += b.d[i]; return *this; } };
+template <class T, int R> Matrix<T, R, 1> operator*(T a, const Matrix<T, R, 1>& v) { Matrix<T, R, 1> r = v; for (std::size_t i = 0; i < r.d.size(); ++i) r.d[i] *= a; return r; }
+template <class T, int R> Matrix<T, R, 1> operator+(const Matrix<T, R, 1>& a, const Matrix<T, R, 1>& b) { Matrix<T, R, 1> r = a; for (std::size_t i = 0; i < r.d.size(); ++i) r.d[i] += b.d[i]; return r; }
+template <class T> Matrix<T, Dynamic, Dynamic> operator*(T a, const Matrix<T, Dynamic, Dynamic>& v) { Matrix<T, Dynamic, Dynamic> r = v; for (std::size_t i = 0; i < r.d.size(); ++i) r.d[i] *= a; return r; }
+template <class T> Matrix<T, Dynamic, Dynamic> operator+(const Matrix<T, Dynamic, Dynamic>& a, const Matrix<T, Dynamic, Dynamic>& b) { Matrix<T, Dynamic, Dynamic> r = a; for (std::size_t i = 0; i < r.d.size(); ++i) r.d[i] += b.d[i]; return r; }
+template <class T, int R> Matrix<T, Dynamic, Dynamic> operator*(const Matrix<T, R, 1>& a, const RowVector<T, R>& b) { std::size_t n = a.d.size(), m = b.d.size(); Matrix<T, Dynamic, Dynamic> r(n, m); for (std::size_t i = 0; i < n; ++i) for (std::size_t j = 0; j < m; ++j) r.d[i*m + j] = a.d[i]*b.d[j]; return r; }
+template <class T, int R> Matrix<T, R, 1> operator*(const Matrix<T, Dynamic, Dynamic>& a, const Matrix<T, R, 1>& v) { Matrix<T, R, 1> r(a.n); for (std::size_t i = 0; i < a.n; ++i) { T s = 0; for (std::size_t j = 0; j < a.m; ++j) s += a.d[i*a.m + j]*v.d[j]; r.d[i] = s; } return r; }
+template <class T, int A, int B> std::ostream& operator<<(std::ostream& o, const Matrix<T, A, B>&) { return o; }
+template <class M> struct SelfAdjointEigenSolver;
+template <class T> struct SelfAdjointEigenSolver<Matrix<T, Dynamic, Dynamic>> {   // cyclic Jacobi rotations
+  Matrix<T, Dynamic, Dynamic> V; Matrix<T, Dynamic, 1> w; int ok;
+  explicit SelfAdjointEigenSolver(const Matrix<T, Dynamic, Dynamic>& C) : V(Matrix<T, Dynamic, Dynamic>::Identity(C.n, C.n)), w(C.n), ok(NoConvergence) {
+    std::size_t n = C.n; std::vector<T> a = C.d;
+    for (int sweep = 0; sweep < 60; ++sweep) {
+      T off = 0, dia = 0; for (std::size_t i = 0; i < n; ++i) { dia += a[i*n + i]*a[i*n + i]; for (std::size_t j = i + 1; j < n; ++j) off += a[i*n + j]*a[i*n + j]; }
+      if (!(off > dia*T(1e-32))) { ok = Success; break; }
+      for (std::size_t p = 0; p + 1 < n; ++p) for (std::size_t q = p + 1; q < n; ++q) {
+        T g = a[p*n + q]; if (g == T(0)) continue;
+        T h = (a[q*n + q] - a[p*n + p])/(2*g), t = (h >= 0 ? T(1) : T(-1))/(std::abs(h) + std::sqrt(h*h + 1)), c = 1/std::sqrt(t*t + 1), s = t*c;
+        for (std::size_t k = 0; k < n; ++k) { T x = a[k*n + p], y = a[k*n + q]; a[k*n + p] = c*x - s*y; a[k*n + q] = s*x + c*y; }
+        for (std::size_t k = 0; k < n; ++k) { T x = a[p*n + k], y = a[q*n + k]; a[p*n + k] = c*x - s*y; a[q*n + k] = s*x + c*y; }
+        for (std::size_t k = 0; k < n; ++k) { T x = V.d[k*n + p], y = V.d[k*n + q]; V.d[k*n + p] = c*x - s*y; V.d[k*n + q] = s*x + c*y; } } }
+    for (std::size_t i = 0; i < n; ++i) w.d[i] = a[i*n + i]; }
+  int info() const { return ok; } const Matrix<T, Dynamic, Dynamic>& eigenvectors() const { return V; } Matrix<T, Dynamic, 1> eigenvalues() const { return w; } };
+}

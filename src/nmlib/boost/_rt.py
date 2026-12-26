@@ -55,7 +55,7 @@ def _s16(x): return ((x + 0x8000) & 0xffff) - 0x8000
 def _s8(x): return ((x + 0x80) & 0xff) - 0x80
 def _s128(x): return x
 def _f32(x):
-    try: return struct.unpack('f', struct.pack('f', x))[0]
+    try: return float(struct.unpack('f', struct.pack('f', x))[0])
     except OverflowError: return math.copysign(_inf, x)
 def _wrap(f, dom=_nan):
     def g(x):

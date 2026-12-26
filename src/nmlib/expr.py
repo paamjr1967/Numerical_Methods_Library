@@ -4,9 +4,10 @@ Text typed by the user (or produced by the equation editor) is parsed into an
 abstract syntax tree, checked against a whitelist and only then compiled into a
 Python function.  Names are case-insensitive, arrays use one-based subscripts.
 """
-import ast, math, cmath, re, html, importlib
+import ast, builtins, math, cmath, re, html, importlib
 
 MAXLEN = 6000
+KIT = globals().get('__kit__')      # set when this module is loaded for a numerical type other than binary64 (see precision.py)
 def _c(real, cplx):
     def f(x):
         if isinstance(x, complex): return cplx(x)
@@ -19,7 +20,11 @@ def _exp(x):
     try: return math.exp(x)
     except OverflowError: return math.inf
 def _pow(a, b):
-    r = a**b
+    if type(a) is int and type(b) is int and b < 0: a = float(a)
+    try: r = a**b
+    except OverflowError:
+        if KIT is None or isinstance(a, complex) or isinstance(b, complex): raise
+        return -math.inf if a < 0 and b % 2 == 1 else math.inf             # the narrow types reach their limits in ordinary calculations
     if isinstance(r, complex) and not isinstance(a, complex) and not isinstance(b, complex): raise ValueError('negative base with a fractional exponent')
     return r
 FUN = {k: _c(getattr(math, k), getattr(cmath, k)) for k in 'sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh sqrt log10'.split()}
@@ -62,21 +67,27 @@ def normalise(s):
 def _bad(n, why='Unsupported syntax'): raise ExpressionError('%s: %s' % (why, ast.unparse(n) if hasattr(n, 'lineno') else type(n).__name__))
 
 class _Check(ast.NodeTransformer):
-    def __init__(self, names, arrays, ieee=False): self.ieee = ieee; self.names = set(names); self.arrays = set(arrays); self.assigned = set(); self.lib = {}
+    def __init__(self, names, arrays, ieee=False, src=''): self.src = src; self.values = {}; self.ieee = ieee; self.names = set(names); self.arrays = set(arrays); self.assigned = set(); self.lib = {}
     def visit_Constant(self, n):
-        if type(n.value) in (int, float, complex, bool): return n
+        if type(n.value) in (int, builtins.float, builtins.complex, bool): return n if KIT is None or type(n.value) in (int, bool) else self._typed(n)
         _bad(n, 'Only numbers are allowed')
+    def _typed(self, n, v=None):
+        """constant of the chosen numerical type, read from the text with all its digits"""
+        if v is None: s = ast.get_source_segment(self.src, n) or repr(n.value); v = float(s) if type(n.value) is builtins.float else complex(0, float(s[:-1]))
+        k = '_c%d' % len(self.values); self.values[k] = v; return ast.copy_location(ast.Name(k, ast.Load()), n)
     def visit_Name(self, n):
         k = n.id.lower()
+        if k in self.values: return n
         if isinstance(n.ctx, ast.Store): self.assigned.add(k); self.names.add(k)
-        elif k == 'i' and k not in self.names: return ast.copy_location(ast.Constant(1j), n)      # imaginary unit, unless i is a variable
+        elif k == 'i' and k not in self.names: return ast.copy_location(ast.Constant(1j), n) if KIT is None else self._typed(n, 1j)      # imaginary unit, unless i is a variable
         elif k not in self.names and k not in CON: raise ExpressionError('Unknown name "%s"' % n.id)
         return ast.copy_location(ast.Name(k, n.ctx), n)
     def visit_BinOp(self, n):
         if not isinstance(n.op, OKB): _bad(n)
         self.generic_visit(n)
+        if KIT is not None and not self.ieee and isinstance(n.op, ast.Div): return ast.copy_location(ast.Call(ast.Name('_div', ast.Load()), [n.left, n.right], []), n)
         if self.ieee and isinstance(n.op, (ast.Pow, ast.Div)): return ast.copy_location(ast.Call(ast.Name('_pow' if isinstance(n.op, ast.Pow) else '_div', ast.Load()), [n.left, n.right], []), n)
-        if isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, int) and abs(n.right.value) < 1000):
+        if isinstance(n.op, ast.Pow) and not (KIT is None and isinstance(n.right, ast.Constant) and isinstance(n.right.value, int) and abs(n.right.value) < 1000):
             return ast.copy_location(ast.Call(ast.Name('_pow', ast.Load()), [n.left, n.right], []), n)
         return n
     def visit_UnaryOp(self, n): self.generic_visit(n); return n
@@ -124,6 +135,8 @@ class _Check(ast.NodeTransformer):
         n.value = self.visit(n.value); n.targets = [self.visit(t)]; return n
     def visit_AugAssign(self, n):
         if not isinstance(n.target, (ast.Name, ast.Subscript)) or not isinstance(n.op, OKB): _bad(n)
+        if KIT is not None:
+            t = ast.parse(ast.unparse(n.target), mode='eval').body; ast.copy_location(t, n); return self.visit_Assign(ast.copy_location(ast.Assign([n.target], ast.copy_location(ast.BinOp(t, n.op, n.value), n)), n))
         n.value = self.visit(n.value); n.target = self.visit(n.target); return n
     def visit_If(self, n): self.generic_visit(n); return n
     def visit_Pass(self, n): return n
@@ -156,27 +169,31 @@ class Arr:
         if k <= self.o: raise ExpressionError('subscripts start at 1')
         self.d[k] = float(v) if type(v) is int else v
 
+EPS = 2.220446049250313e-16             # machine precision; becomes the one of the chosen type in the other copies of this module
 def _integral(f, a, b):
     from . import engine
+    ea, er, bad = (1e-13, 1e-11, 1e-6) if KIT is None else (450*EPS, 1000*EPS, max(1e-6, 200*EPS))
     out = [([0.0], 0) for _ in range(2)]; g = lambda r: float(f(r[0][r[1]])); ne, ie, la = ([0], 0), ([0], 0), ([0], 0); W, IW = ([0.0]*2000, 0), ([0]*500, 0)
-    engine._errors(); tail = [([1e-13], 0), ([1e-11], 0), out[0], out[1], ne, ie, ([500], 0), ([2000], 0), la, IW, W]
+    engine._errors(); tail = [([ea], 0), ([er], 0), out[0], out[1], ne, ie, ([500], 0), ([2000], 0), la, IW, W]
     if math.isinf(a) or math.isinf(b):
         s = 1
         if a > b: a, b, s = b, a, -1
         kind, bound = (2, 0.0) if math.isinf(a) and math.isinf(b) else (1, a) if math.isinf(b) else (-1, b)
         engine.routine('dqagi')(g, ([float(bound)], 0), ([kind], 0), *tail); r = s*out[0][0][0]
     else: engine.routine('dqags')(g, ([float(a)], 0), ([float(b)], 0), *tail); r = out[0][0][0]
-    if ie[0][0] in (1, 3, 4, 5, 6) and out[1][0][0] > 1e-6*max(1, abs(r)): raise ArithmeticError('The integral did not converge')
+    if ie[0][0] in (1, 3, 4, 5, 6) and out[1][0][0] > bad*max(1, abs(r)): raise ArithmeticError('The integral did not converge')
     return r
 def _solve(f, a, b):
     from . import engine
+    tol = 1e-14 if KIT is None else 4*EPS
     B, C, F = ([float(a)], 0), ([float(b)], 0), ([0], 0); engine._errors()
-    engine.routine('dfzero')(lambda r: float(f(r[0][r[1]])), B, C, ([(a + b)/2], 0), ([1e-14], 0), ([1e-14], 0), F)
+    engine.routine('dfzero')(lambda r: float(f(r[0][r[1]])), B, C, ([(a + b)/2], 0), ([tol], 0), ([tol], 0), F)
     if F[0][0] not in (1, 2): raise ArithmeticError('No sign change was found between the limits')
     return B[0][0]
 def _diff(f, x):
-    h = 1e-3*max(1.0, abs(x)); T = [[(f(x + h) - f(x - h))/(2*h)]]
-    for i in range(1, 5):
+    h, n = (1e-3, 5) if KIT is None or 10 < KIT.T.digits10 < 17 else (0.1, 3) if KIT.T.digits10 < 17 else (0.1, 8) if KIT.T.digits10 < 40 else (0.05, 12)
+    h = h*max(1.0, abs(x)); T = [[(f(x + h) - f(x - h))/(2*h)]]
+    for i in range(1, n):
         h /= 2; T.append([(f(x + h) - f(x - h))/(2*h)])
         for j in range(1, i + 1): T[i].append(T[i][j-1] + (T[i][j-1] - T[i-1][j-1])/(4**j - 1))
     return T[-1][-1]
@@ -188,10 +205,12 @@ SPECIAL = {'integral': _integral, 'sum': lambda f, a, b: math.fsum(f(k) for k in
 
 def lib_function(name):
     from . import engine
-    return engine.runner(name).simple(name) if name in engine.MORE else engine.simple(name)
+    if name not in engine.MORE: return engine.simple(name)
+    f = engine.runner(name).simple(name); return f if KIT is None else engine.typed_simple(name, f)
 
 def _env(chk):
-    g = {'__builtins__': {}, '_pow': _pow, 'range': range}
+    g = {'__builtins__': {}, '_pow': _pow, 'range': range, **chk.values}
+    if KIT is not None: g['_div'] = KIT.div
     g.update({'f_' + k: v for k, v in FUN.items()}); g.update(CON)
     g.update({'sp_' + k: v for k, v in SPECIAL.items()})
     for k in chk.lib: g['lib_' + k] = lib_function(k)
@@ -202,12 +221,13 @@ def _parse(src, mode):
     if not isinstance(src, str) or not src.strip(): raise ExpressionError('The expression is empty')
     if len(src) > MAXLEN: raise ExpressionError('The expression is too long')
     s = '\n'.join(normalise(l.split('#')[0].rstrip()) for l in src.strip('\n').split('\n'))
-    try: return ast.parse(s.strip() if mode == 'eval' else s, mode=mode)
+    if mode == 'eval': s = s.strip()
+    try: t = ast.parse(s, mode=mode); t.text = s; return t
     except SyntaxError as e: raise ExpressionError('Syntax error near "%s"' % (e.text or s).strip()[:60])
 
 def compile_expr(src, variables=(), ieee=False):
     """expression text -> Python callable of the given variables"""
-    t = _parse(src, 'eval'); chk = _Check([v.lower() for v in variables], [], ieee); t = chk.visit(t)
+    t = _parse(src, 'eval'); chk = _Check([v.lower() for v in variables], [], ieee, t.text); t = chk.visit(t)
     lam = ast.Expression(ast.Lambda(ast.arguments([], [ast.arg(v.lower()) for v in variables], None, [], [], None, []), t.body))
     return eval(compile(ast.fix_missing_locations(lam), '<expression>', 'eval'), _env(chk))
 
@@ -219,7 +239,7 @@ def compile_procedure(src, sig, ieee=False):
         f = compile_expr(src, names, ieee)
         if sig['t'] == 'C': return lambda r: complex(f(r[0][r[1]]))
         return lambda r: float(f(r[0][r[1]]))
-    t = _parse(src, 'exec'); chk = _Check(names, arrays, ieee); t = chk.visit(t); body = t.body
+    t = _parse(src, 'exec'); chk = _Check(names, arrays, ieee, t.text); t = chk.visit(t); body = t.body
     if sig['kind'] == 'F':
         last = body[-1]
         if isinstance(last, ast.Expr): body[-1] = ast.Return(last.value)

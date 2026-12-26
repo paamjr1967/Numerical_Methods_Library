@@ -20,9 +20,9 @@ class Library:
         if _where is None: _where = _load('gsl_index.json')
         if name not in _where: raise AttributeError(name)
         m = _where[name]
-        v = getattr(importlib.import_module('nmlib.gsl.' + m), name + '_' if name in ('lambda',) else name)
+        v = getattr(importlib.import_module(__package__ + '.gsl.' + m), name + '_' if name in ('lambda',) else name)
         setattr(self, name, v); return v
-    def struct(self, name, *a): return getattr(importlib.import_module('nmlib.gsl._types'), name)(*a)
+    def struct(self, name, *a): return getattr(importlib.import_module(__package__ + '.gsl._types'), name)(*a)
 g = Library()
 class Problem(ArithmeticError): pass
 # ---------------------------------------------------------------- vectors, matrices and their Python lists

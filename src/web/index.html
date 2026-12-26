@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#133442"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="NumLib">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="stylesheet" href="style.css">
 </head><body>
-<header><button id="back" class="icon" hidden aria-label="Back">‹</button><span class="logo" aria-hidden="true">∑</span><div class="ttl"><strong id="head">Numerical Methods Library</strong><small id="sub">Starting Python…</small></div><button id="stop" class="icon" hidden>Stop</button></header>
+<header><button id="back" class="icon" hidden aria-label="Back">‹</button><span class="logo" aria-hidden="true">∑</span><div class="ttl"><strong id="head">Numerical Methods Library</strong><small id="sub">Starting Python…</small></div><label class="ntl" title="Numerical type of the real numbers"><span>real</span><select id="ntype" aria-label="Numerical type of the real numbers"></select></label><button id="stop" class="icon" hidden>Stop</button></header>
 <main>
 <section id="tab-calc" class="tab">
  <div id="tape" aria-live="polite"><p class="hint" id="tapeHint">Type an expression, for example <button class="ex">sqrt(2)*sin(pi/3)</button> <button class="ex">integral(exp(-x^2), x, 0, inf)</button> <button class="ex">solve(cos(x)-x, x, 0, 1)</button> <button class="ex">dbesj0(2.5)</button> <button class="ex">gsl_sf_zeta(3)</button> <button class="ex">boost_lambert_w0(1)</button> <button class="ex">a = 6.02e23</button></p></div>
@@ -22,8 +22,10 @@
  <div id="plotR" class="grid4"></div><button id="plotGo" class="go wide">Draw</button><p id="plotMsg" class="err"></p><div id="plotBox"></div>
 </section>
 <section id="tab-set" class="tab" hidden>
+ <h2>Numerical type</h2><p>All real numbers of the calculator, the library and the plots use the type chosen here or in the bar at the top. More digits take longer. binary64 is the usual choice.</p><div id="typeList" role="radiogroup" aria-label="Numerical type"></div>
+ <details id="encBox"><summary>How a number is stored <small>IEEE 754 encoding</small></summary><div class="field"><label for="encIn">Number or expression</label><div class="line"><input id="encIn" value="0.1" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="encGo" class="go" type="button">Show</button></div><div id="encOut"></div></div></details>
  <h2>Number format</h2><div class="field"><label for="fmt">Representation</label><select id="fmt"><option value="standard">Standard</option><option value="fixed">Fixed decimal places</option><option value="scientific">Scientific notation</option><option value="engineering">Engineering notation</option></select></div>
- <div class="field"><label for="dig">Decimal places</label><input id="dig" type="number" min="0" max="17" value="6" inputmode="numeric"></div><p id="fmtDemo" class="hint"></p>
+ <div class="field"><label for="dig">Decimal places</label><input id="dig" type="number" min="0" max="73" value="6" inputmode="numeric"></div><p id="fmtDemo" class="hint"></p>
  <h2>Install on the phone</h2><p>Android (Chrome): menu ⋮, then <b>Add to Home screen</b>. iPhone (Safari): Share, then <b>Add to Home Screen</b>. After the first start the calculator also works without a connection.</p>
  <h2>Help</h2><div id="help"></div><p class="hint" id="about"></p>
 </section></main>

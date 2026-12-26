@@ -1,7 +1,7 @@
 """Requests of the user interface, independent of how Python is hosted (phone browser or local server)."""
-import json, math, re, sys, os
+import json, math, re, struct, sys, os
 from pathlib import Path
-from nmlib import engine, expr, latex
+from nmlib import engine, expr, latex, precision
 gslrun = engine.gslrun
 
 VERSION = '1.0.0'
@@ -14,13 +14,32 @@ def guided_index():
         with open(HERE / 'guided.json', encoding='utf-8') as f: _guided = json.load(f)
     return _guided
 
+def _type(p):
+    """numerical type of the real numbers chosen by the user, binary64 when the request does not say it"""
+    return precision.check(p.get('type') or precision.DEFAULT)
+def _library(p): return precision.engine(_type(p))
+def _is_complex(v): return isinstance(v, complex) or hasattr(v, 'imag') and hasattr(v, 'T')
 def _plain(v):
+    """value for the interface: a number of JavaScript, or a text that keeps all the digits of the other types"""
     if isinstance(v, bool) or v is None or isinstance(v, (int, str)): return v
-    if isinstance(v, complex): return [_plain(v.real), _plain(v.imag)]
-    return v if math.isfinite(v) else ('NaN' if v != v else 'Infinity' if v > 0 else '-Infinity')
-def _back(v, t):
-    if t == 'C' and isinstance(v, list): return complex(float(v[0]), float(v[1]))
-    return float(v) if isinstance(v, str) and v in ('NaN', 'Infinity', '-Infinity') else v
+    if _is_complex(v): return [_plain(v.real), _plain(v.imag)]
+    if v != v: return 'NaN'
+    if v in (math.inf, -math.inf): return 'Infinity' if v > 0 else '-Infinity'
+    return v if isinstance(v, float) else str(v)
+def _back(v, t, name=precision.DEFAULT):
+    if t not in ('R', 'D', 'C') or v is None or isinstance(v, bool): return v
+    R = precision.real(name); f = lambda x: R(x) if isinstance(x, str) else x if isinstance(x, int) else R(repr(x))
+    if isinstance(v, list): return (complex if name == precision.DEFAULT else precision.kit(name).C)(f(v[0]), f(v[1]))
+    return f(v)
+def _point(v):
+    """coordinate of a graph"""
+    if isinstance(v, str):
+        try: v = float(v)
+        except ValueError: return None
+    return v if v is not None and math.isfinite(v) else None
+def _word(v):
+    """interchange encoding of a real number, in hexadecimal"""
+    return struct.pack('>d', v).hex() if isinstance(v, float) else v.bits_hex() if hasattr(v, 'bits_hex') else None
 
 def index(p):
     g = guided_index()
@@ -93,14 +112,16 @@ def docs(p):
     return d
 
 def _display(out, p):
-    st, dg = p.get('format', 'standard'), p.get('digits', 6); F = lambda v, t: engine.fmt(_back(v, t), st, dg)
+    st, dg = p.get('format', 'standard'), p.get('digits', 6); name = _type(p); E = precision.engine(name); F = lambda v, t: E.fmt(_back(v, t, name), st, dg)
     for o in out: o['d'] = F(o['v'], o['t']) if o['k'] == 's' else [[F(x, o['t']) for x in r] for r in o['v']]
     return out
 def run(p):
-    r = engine.call(p['id'], p['values']); out = []
+    r = _library(p).call(p['id'], p['values']); out = []
     for o in r['outputs']:
+        if o['k'] == 's' and o['t'] in 'RD' and not isinstance(o['v'], (str, int)): o['hex'] = _word(o['v'])
         o['v'] = _plain(o['v']) if o['k'] == 's' else [[_plain(x) for x in q] for q in o['v']]; out.append(o)
-    res = {'outputs': _display(out, p), 'messages': r['messages']}
+    res = {'outputs': _display(out, p), 'messages': r['messages'], 'type': _type(p)}
+    if 'digits' in r: res['digits'] = r['digits']
     if p['id'] in engine.MORE:
         c = engine.MORE[p['id']]; h = c.get('plot'); names = (h['table'],) if h else PLOTTED
         t = next((o for o in out if o.get('columns') and o['n'] in names), None)
@@ -112,7 +133,7 @@ def _curves(t, h=None):
     if h: x, keep = h['x'], h['y']
     else: x = next(i for i, n in enumerate(c) if n != 'position'); keep = [i for i in range(len(c)) if i > x and c[i] not in ('residual', 'from', 'to', 'phase', 'scale', 'outlier', 'cumulative' if t['n'] != 'distribution' else '')][:6]
     if t['n'] == 'result': keep = [i for i in range(1, len(c)) if c[i] in ('x', 'result')]; x = 0
-    return [{'label': c[i] if c[x] != 'x' or not h else 'curve', 'x': [q[x] for q in t['v']], 'y': [q[i] if not isinstance(q[i], str) else None for q in t['v']], **({'dots': True} if t['n'] == 'fit' and c[i] == 'y' or c[i] == 'probability' else {})} for i in keep]
+    return [{'label': c[i] if c[x] != 'x' or not h else 'curve', 'x': [_point(q[x]) for q in t['v']], 'y': [_point(q[i]) for q in t['v']], **({'dots': True} if t['n'] == 'fit' and c[i] == 'y' or c[i] == 'probability' else {})} for i in keep]
 def _data(p, c, t):
     """points typed by the user, drawn over an interpolated curve"""
     v = p['values']; f = lambda n: [engine.number(x, 'D') for r in engine._cells(v.get(n) or []) for x in r if x != '']
@@ -125,33 +146,38 @@ def sweep(p):
     """values of a function while one argument varies: table and graph"""
     k = p['id'] if p['id'] in engine.MORE else p['id'].lower(); c = engine.MORE.get(k) or engine.CATALOG[k]; A = c['args']; w = p['variable']
     if w not in _sweep(c): raise ValueError('This function has no graph')
-    v = p['values']; g = [None if a['n'] == w else 0 if a['i'] == 'o' else engine.number(v[a['n']], a['t']) for a in A]; j = next(i for i, a in enumerate(A) if a['n'] == w); whole = A[j]['t'] == 'I'
+    name = _type(p); E = precision.engine(name); R = precision.real(name); num = lambda q, k: E.number(q[k], 'D'); v = p['values']; g = [None if a['n'] == w else 0 if a['i'] == 'o' else E.number(v[a['n']], a['t']) for a in A]; j = next(i for i, a in enumerate(A) if a['n'] == w); whole = A[j]['t'] == 'I'
     if p.get('a') in (None, '') or p.get('b') in (None, ''):
-        x = float(engine.number(v[w], 'D')); d = abs(x) if x else 1.0; a, b = (0.0, max(2*x, 10.0)) if whole else (x - d, x + d)
-    else: a, b = _num(p, 'a'), _num(p, 'b')
-    if not a < b or math.isinf(b - a): raise ValueError('The lower limit must be smaller than the upper limit')
-    n = max(2, min(int(engine.number(p.get('n') or 200, 'I')), 2000)); X = sorted({round(a + (b - a)*i/n) for i in range(n + 1)}) if whole else [a + (b - a)*i/n for i in range(n + 1)]
-    f = expr.lib_function(k); rows = []
+        x = num(v, w); d = abs(x) if x else R(1); a, b = (R(0), max(2*x, R(10))) if whole else (x - d, x + d)
+    else: a, b = num(p, 'a'), num(p, 'b')
+    if not a < b or abs(b - a) == math.inf: raise ValueError('The lower limit must be smaller than the upper limit')
+    n = max(2, min(int(engine.number(p.get('n') or (200 if name == precision.DEFAULT or R.digits10 < 17 else 60), 'I')), 2000)); X = sorted({round(a + (b - a)*i/n) for i in range(n + 1)}) if whole else [a + (b - a)*i/n for i in range(n + 1)]
+    f = precision.load(name, 'expr').lib_function(k); rows = []
     for x in X:
         g[j] = x
         try: y = f(*g)
-        except (ArithmeticError, ValueError, IndexError, TypeError): y = math.nan
-        rows.append([x, y.real, y.imag] if isinstance(y, complex) else [x, float(y)])
-    m = max(len(r) for r in rows); rows = [r + [math.nan]*(m - len(r)) for r in rows]
+        except (ArithmeticError, ValueError, IndexError, TypeError): y = R('nan')
+        rows.append([x, y.real, y.imag] if _is_complex(y) else [x, R(y)])
+    m = max(len(r) for r in rows); rows = [r + [R('nan')]*(m - len(r)) for r in rows]
     if all(r[1] != r[1] for r in rows): raise ValueError('The function has no real values in this interval')
     t = {'n': 'table', 'k': 'm', 't': 'D', 'v': [[_plain(x) for x in r] for r in rows], 'columns': [w] + (['value'] if m == 2 else ['real part', 'imaginary part'])}
-    q = [{'label': n, 'x': [r[0] for r in t['v']], 'y': [None if isinstance(r[i + 1], str) else r[i + 1] for r in t['v']], **({'dots': True} if whole else {})} for i, n in enumerate(t['columns'][1:])]
-    return {'outputs': _display([t], p), 'messages': [], 'plot': {'type': '2d', 'curves': q}, 'a': a, 'b': b, 'n': n}
+    q = [{'label': n, 'x': [_point(r[0]) for r in t['v']], 'y': [_point(r[i + 1]) for r in t['v']], **({'dots': True} if whole else {})} for i, n in enumerate(t['columns'][1:])]
+    return {'outputs': _display([t], p), 'messages': [], 'plot': {'type': '2d', 'curves': q}, 'a': _plain(a), 'b': _plain(b), 'n': n, 'type': name}
 def reformat(p): return {'outputs': _display(p['outputs'], p)}
 
 def calc(p):
-    s = p['expression'].strip(); env = {k.lower(): _back(v, 'C' if isinstance(v, list) else 'D') for k, v in p.get('vars', {}).items()}
+    name_ = _type(p); E = precision.engine(name_); X = precision.load(name_, 'expr')
+    s = p['expression'].strip(); env = {k.lower(): _back(v, 'C' if isinstance(v, list) else 'D', name_) for k, v in p.get('vars', {}).items()}
     m = re.match(r'^([A-Za-z]\w*)\s*=(?!=)\s*(.+)$', s, re.S); name = None
     if m: name, s = m.group(1).lower(), m.group(2)
     if name in expr.CON or name in expr.FUN: raise ValueError('"%s" is reserved' % name)
-    f = expr.compile_expr(s, list(env)); v = f(*env.values())
-    if isinstance(v, complex) and v.imag == 0: v = v.real
-    return {'value': _plain(v), 'type': 'C' if isinstance(v, complex) else 'D', 'display': engine.fmt(v, p.get('format', 'standard'), p.get('digits', 6)), 'name': name, 'mathml': _mm(p['expression'])}
+    if E.KIT: E.KIT.limit[0] = 999
+    f = X.compile_expr(s, list(env)); v = f(*env.values())
+    if _is_complex(v) and v.imag == 0: v = v.real
+    if E.KIT and isinstance(v, int) and not isinstance(v, bool): v = E.KIT.T(v)
+    q = {'value': _plain(v), 'type': 'C' if _is_complex(v) else 'D', 'display': E.fmt(v, p.get('format', 'standard'), p.get('digits', 6)), 'name': name, 'mathml': _mm(p['expression'])}
+    if E.KIT and E.KIT.limit[0] < E.KIT.T.digits10: q['digits'] = E.KIT.limit[0]
+    return q
 def _mm(s):
     try: return expr.mathml(s)
     except Exception: return ''
@@ -165,24 +191,29 @@ def from_latex(p):
 
 def _num(p, k): return float(engine.number(p[k], 'D'))
 def _safe(f, *a):
-    try: v = f(*a); v = v.real if isinstance(v, complex) and v.imag == 0 else v; return float(v) if not isinstance(v, complex) and math.isfinite(v) else None
+    try: v = f(*a); v = v.real if _is_complex(v) and v.imag == 0 else v; return _point(float(v)) if not _is_complex(v) else None
     except (ArithmeticError, ValueError, OverflowError): return None
+def _graph(p):
+    """compiler of expressions and conversion of the coordinates for the numerical type of the graphs"""
+    t = _type(p); X = precision.load(t, 'expr'); R = precision.real(t)
+    if t == precision.DEFAULT: return X.compile_expr, float
+    precision.kit(t).fast = True; return X.compile_expr, R                    # the screen does not need the digits after the first 16
 def plot2(p):
-    a, b = _num(p, 'a'), _num(p, 'b'); n = max(2, min(int(p.get('n') or 400), 5000)); cur = []
+    compile_expr, R = _graph(p); a, b = _num(p, 'a'), _num(p, 'b'); n = max(2, min(int(p.get('n') or 400), 5000)); cur = []
     if not a < b: raise ValueError('The lower limit must be smaller than the upper limit')
     for s in [q for q in re.split(r'[\n;]', p['expression']) if q.strip()]:
         if s.count('|') == 0 and re.match(r'^\s*\(.*,.*\)\s*$', s):            # parametric curve (x(t), y(t))
             d = 0; q = s.strip()[1:-1]; cut = next(i for i, c in enumerate(q) if (d := d + (c == '(') - (c == ')')) == 0 and c == ',')
-            fx, fy = expr.compile_expr(q[:cut], ['t']), expr.compile_expr(q[cut+1:], ['t']); t = [a + (b - a)*i/n for i in range(n + 1)]
-            cur.append({'label': s.strip(), 'x': [_safe(fx, u) for u in t], 'y': [_safe(fy, u) for u in t]}); continue
-        s = re.sub(r'^\s*(y|f\(x\))\s*=(?!=)', '', s); f = expr.compile_expr(s, ['x']); x = [a + (b - a)*i/n for i in range(n + 1)]; cur.append({'label': s.strip(), 'x': x, 'y': [_safe(f, u) for u in x]})
+            fx, fy = compile_expr(q[:cut], ['t']), compile_expr(q[cut+1:], ['t']); t = [a + (b - a)*i/n for i in range(n + 1)]
+            cur.append({'label': s.strip(), 'x': [_safe(fx, R(u)) for u in t], 'y': [_safe(fy, R(u)) for u in t]}); continue
+        s = re.sub(r'^\s*(y|f\(x\))\s*=(?!=)', '', s); f = compile_expr(s, ['x']); x = [a + (b - a)*i/n for i in range(n + 1)]; cur.append({'label': s.strip(), 'x': x, 'y': [_safe(f, R(u)) for u in x]})
     if not any(v is not None for c in cur for v in c['y']): raise ValueError('The function has no real values in this interval')
     return {'type': '2d', 'curves': cur}
 def plot3(p):
-    a, b, c, d = (_num(p, k) for k in 'abcd'); n = max(5, min(int(p.get('n') or 40), 120))
+    compile_expr, R = _graph(p); a, b, c, d = (_num(p, k) for k in 'abcd'); n = max(5, min(int(p.get('n') or 40), 120))
     if not (a < b and c < d): raise ValueError('Each lower limit must be smaller than the upper limit')
-    f = expr.compile_expr(re.sub(r'^\s*z\s*=(?!=)', '', p['expression']), ['x', 'y']); x = [a + (b - a)*i/n for i in range(n + 1)]; y = [c + (d - c)*i/n for i in range(n + 1)]
-    return {'type': '3d', 'x': x, 'y': y, 'z': [[_safe(f, u, v) for u in x] for v in y], 'label': p['expression'].strip()}
+    f = compile_expr(re.sub(r'^\s*z\s*=(?!=)', '', p['expression']), ['x', 'y']); x = [a + (b - a)*i/n for i in range(n + 1)]; y = [c + (d - c)*i/n for i in range(n + 1)]
+    return {'type': '3d', 'x': x, 'y': y, 'z': [[_safe(f, R(u), R(v)) for u in x] for v in y], 'label': p['expression'].strip()}
 
 def _nml():
     try: import nml; return nml
@@ -193,13 +224,27 @@ def guided_run(p):
     n = _nml(); out = n.calculate(p['id'], p['params']); st, dg = p.get('format', 'standard'), p.get('digits', 6); o = []
     for k, v in out['summary'].items(): o.append({'n': k, 'k': 's', 't': 'S' if isinstance(v, str) else 'L' if isinstance(v, bool) else 'I' if isinstance(v, int) else 'D', 'v': v})
     if out['rows']: o.append({'n': 'Table', 'k': 'm', 't': 'D', 'v': out['rows'], 'columns': out['columns']})
-    r = {'outputs': _display(o, p), 'messages': []}; q = out.get('plot')
+    r = {'outputs': _display(o, {**p, 'type': None}), 'messages': [] if _type(p) == precision.DEFAULT else ['The quick solvers always use binary64. The complete form of each method uses the selected numerical type.']}; q = out.get('plot')
     if q: r['plot'] = {'type': '2d', 'curves': [{'label': q['ylabel'], 'x': q['x'], 'y': q['y']}]} if q['type'] == 'line' else {'type': '3d', 'x': q['x'], 'y': q['y'], 'z': q['z'], 'label': 'f(x, y)'}
     return r
 
-ROUTES = {f.__name__: f for f in (index, routine, docs, run, reformat, calc, equation, equations, to_latex, from_latex, plot2, plot3, guided, guided_run, sweep)}
+def types(p):
+    """parameters of the numerical types, for the settings page"""
+    return {'default': precision.DEFAULT, 'types': [precision.properties(n) for n in precision.FORMATS]}
+def encode(p):
+    """interchange encoding of a number in every type"""
+    from nmlib import fpa
+    r = []
+    for n in precision.FORMATS:
+        T = precision.kit(n).T if n != precision.DEFAULT else fpa.make(n, python=True); E = precision.engine(n)
+        v = T(precision.text(E.number(p['value'], 'D'))); a = v.to_decimal() if v.isfinite() else v; e = str(a) if len(str(a)) < 60 else ''
+        r.append({'name': n, 'value': str(v), 'hex': v.bits_hex(), 'exact': e})
+    return {'encodings': r}
+
+ROUTES = {f.__name__: f for f in (index, routine, docs, run, reformat, calc, equation, equations, to_latex, from_latex, plot2, plot3, guided, guided_run, sweep, types, encode)}
 def handle(name, payload):
     """JSON text in, JSON text out"""
+    for k in precision._kits.values(): k.fast = False
     try: return json.dumps({'ok': ROUTES[name](json.loads(payload) if isinstance(payload, str) else payload)}, allow_nan=False)
     except RecursionError: return json.dumps({'error': 'The expression is too deeply nested'})
     except (ValueError, ArithmeticError, TypeError, KeyError, SyntaxError, IndexError) as e: return json.dumps({'error': str(e).strip("'") or type(e).__name__})
